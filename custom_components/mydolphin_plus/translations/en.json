@@ -8,7 +8,10 @@
       "invalid_account": "Invalid account",
       "invalid_otp": "Invalid or expired login code",
       "invalid_server_details": "Invalid server details",
-      "otp_send_failed": "Failed to send login code, check the email and try again"
+      "otp_send_failed": "Failed to send login code, check the email and try again",
+      "otp_expired": "The login code has expired or was already used. Send a new code and try again",
+      "profile_failed": "The login code was accepted, but Maytronics refused to load the account. Check that the robot is paired in the MyDolphin Plus app, then try again with a new code",
+      "cannot_connect": "Failed to connect"
     },
     "step": {
       "user": {
@@ -255,7 +258,10 @@
       "invalid_account": "Invalid account",
       "invalid_otp": "Invalid or expired login code",
       "invalid_server_details": "Invalid server details",
-      "otp_send_failed": "Failed to send login code, check the email and try again"
+      "otp_send_failed": "Failed to send login code, check the email and try again",
+      "otp_expired": "The login code has expired or was already used. Send a new code and try again",
+      "profile_failed": "The login code was accepted, but Maytronics refused to load the account. Check that the robot is paired in the MyDolphin Plus app, then try again with a new code",
+      "cannot_connect": "Failed to connect"
     },
     "step": {
       "init": {

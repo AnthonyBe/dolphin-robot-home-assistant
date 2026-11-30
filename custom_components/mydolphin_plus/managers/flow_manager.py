@@ -24,7 +24,7 @@ from ..common.consts import (
 )
 from ..common.integration_info import IntegrationInfo
 from ..models.config_data import ConfigData
-from ..models.exceptions import LoginError
+from ..models.exceptions import CognitoAuthError, CognitoRequestError, LoginError
 from .rest_api import cognito_initiate_auth, cognito_respond_otp, fetch_user_profile
 
 _LOGGER = logging.getLogger(__name__)
@@ -126,14 +126,31 @@ class IntegrationFlowManager:
                 code,
                 integration_info=self._integration_info,
             )
+        except CognitoAuthError as ex:
+            # Cognito no longer accepts this login session (code expired, used
+            # up or too many attempts); only a new code can continue.
+            _LOGGER.warning(f"OTP exchange failed: {ex}")
+            return self._restart_with_error(state, "otp_expired")
+        except CognitoRequestError as ex:
+            _LOGGER.warning(f"OTP exchange failed: {ex}")
+            return self._show_otp_form(errors={"base": "cannot_connect"})
+        except LoginError as ex:
+            _LOGGER.warning(f"OTP exchange failed: {ex}")
+            return self._show_otp_form(errors={"base": "invalid_otp"})
+
+        try:
             profile = await fetch_user_profile(
                 session,
                 auth["IdToken"],
                 integration_info=self._integration_info,
             )
         except LoginError as ex:
-            _LOGGER.warning(f"OTP exchange failed: {ex}")
-            return self._show_otp_form(errors={"base": "invalid_otp"})
+            # The code was accepted, so the login session is spent: report the
+            # Maytronics failure and start again rather than blaming the code.
+            _LOGGER.warning(
+                f"Login code accepted, but loading the profile failed: {ex}"
+            )
+            return self._restart_with_error(state, "profile_failed")
 
         expires_at = time.time() + int(auth.get("ExpiresIn", 3600))
         initial_tokens = {
@@ -183,6 +200,17 @@ class IntegrationFlowManager:
             step_id=self._flow_id,
             data_schema=ConfigData.default_schema(user_input),
             errors=errors,
+        )
+
+    def _restart_with_error(self, state: dict, error: str):
+        try:
+            delattr(self._flow_handler, _FLOW_STATE_ATTR)
+        except AttributeError:
+            pass
+
+        return self._show_user_form(
+            {CONF_TITLE: state["title"], CONF_USERNAME: state["email"]},
+            errors={"base": error},
         )
 
     def _show_otp_form(self, errors=None):

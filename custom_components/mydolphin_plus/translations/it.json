@@ -8,7 +8,10 @@
       "invalid_account": "Account non valido",
       "invalid_otp": "Codice di accesso non valido o scaduto",
       "invalid_server_details": "Dettagli del server non validi",
-      "otp_send_failed": "Invio del codice di accesso non riuscito, verifica l'e-mail e riprova"
+      "otp_send_failed": "Invio del codice di accesso non riuscito, verifica l'e-mail e riprova",
+      "otp_expired": "Il codice di accesso \u00e8 scaduto o \u00e8 gi\u00e0 stato usato. Invia un nuovo codice e riprova",
+      "profile_failed": "Il codice di accesso \u00e8 stato accettato, ma Maytronics ha rifiutato di caricare l'account. Verifica che il robot sia associato nell'app MyDolphin Plus, poi riprova con un nuovo codice",
+      "cannot_connect": "Impossibile connettersi"
     },
     "step": {
       "user": {
@@ -255,7 +258,10 @@
       "invalid_account": "Account non valido",
       "invalid_otp": "Codice di accesso non valido o scaduto",
       "invalid_server_details": "Dettagli del server non validi",
-      "otp_send_failed": "Invio del codice di accesso non riuscito, verifica l'e-mail e riprova"
+      "otp_send_failed": "Invio del codice di accesso non riuscito, verifica l'e-mail e riprova",
+      "otp_expired": "Il codice di accesso \u00e8 scaduto o \u00e8 gi\u00e0 stato usato. Invia un nuovo codice e riprova",
+      "profile_failed": "Il codice di accesso \u00e8 stato accettato, ma Maytronics ha rifiutato di caricare l'account. Verifica che il robot sia associato nell'app MyDolphin Plus, poi riprova con un nuovo codice",
+      "cannot_connect": "Impossibile connettersi"
     },
     "step": {
       "init": {
@@ -280,7 +286,7 @@
       "message": "Il robot accetta un nuovo tempo di ciclo solo durante la pulizia."
     },
     "robot_offline": {
-      "message": "Il robot è offline. Verifica che l'alimentatore sia acceso e connesso al Wi-Fi."
+      "message": "Il robot \u00e8 offline. Verifica che l'alimentatore sia acceso e connesso al Wi-Fi."
     }
   }
 }
