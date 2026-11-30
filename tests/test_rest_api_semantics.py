@@ -657,3 +657,20 @@ async def test_cognito_error_classification(status, body, expected):
     )
     with pytest.raises(expected, match=message):
         await _cognito_call(ErrorSession(), "InitiateAuth", {})
+
+
+def test_repeated_status_log_includes_message(caplog):
+    """A repeated status logs its reason, as the first change of status does."""
+    api = RestAPI(None, DummyConfigManager())
+    api.set_local_async_dispatcher_send(lambda *_args: None)
+
+    with caplog.at_level("DEBUG", logger=rest_api_module.__name__):
+        api._set_status(ConnectivityStatus.FAILED, "first failure")
+        api._set_status(ConnectivityStatus.FAILED, "HTTP 403 from authenticate-user")
+        api._set_status(ConnectivityStatus.FAILED)
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert messages[1] == (
+        f"Status is {ConnectivityStatus.FAILED}, HTTP 403 from authenticate-user"
+    )
+    assert messages[2] == f"Status is {ConnectivityStatus.FAILED}"
