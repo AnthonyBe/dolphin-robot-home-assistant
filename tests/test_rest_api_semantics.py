@@ -708,3 +708,25 @@ async def test_cognito_transport_failure_is_retryable():
 
     assert err.value.status is None
     assert err.value.retryable
+
+
+def test_repeated_status_log_includes_message(caplog):
+    """A repeated status logs its reason, as the first change of status does."""
+    api = RestAPI(None, DummyConfigManager())
+    api.set_local_async_dispatcher_send(lambda *_args: None)
+
+    with caplog.at_level("DEBUG", logger=rest_api_module.__name__):
+        api._set_status(ConnectivityStatus.FAILED, "first failure")
+        api._set_status(ConnectivityStatus.FAILED, "HTTP 403 from authenticate-user")
+        api._set_status(ConnectivityStatus.FAILED)
+
+    messages = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == rest_api_module.__name__
+        and record.getMessage().startswith("Status is")
+    ]
+    assert messages == [
+        f"Status is {ConnectivityStatus.FAILED}, HTTP 403 from authenticate-user",
+        f"Status is {ConnectivityStatus.FAILED}",
+    ]

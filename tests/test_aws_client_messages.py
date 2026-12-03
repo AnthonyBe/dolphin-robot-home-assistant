@@ -4,10 +4,14 @@ import json
 import time
 from types import SimpleNamespace
 
+import pytest
 from homeassistant.core import HomeAssistant
 
 import custom_components.mydolphin_plus.managers.aws_client as aws_client_module
 from custom_components.mydolphin_plus.common.clean_modes import CleanModes
+from custom_components.mydolphin_plus.common.connectivity_status import (
+    ConnectivityStatus,
+)
 from custom_components.mydolphin_plus.managers.aws_client import AWSClient
 from custom_components.mydolphin_plus.models.topic_data import TopicData
 
@@ -105,4 +109,31 @@ async def test_set_cycle_time_wins_over_start(hass: HomeAssistant) -> None:
     assert sent == [
         {"cleaningMode": {"mode": "all"}},
         {"cycleInfo": {"cycleTime": 45}},
+    ]
+
+
+def test_repeated_status_log_includes_message(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A repeated status logs its reason, as the first change of status does."""
+    client = AWSClient.__new__(AWSClient)
+    client._hass = None
+    client._status = None
+    client._config_manager = SimpleNamespace(entry_id="entry")
+    client.set_local_async_dispatcher_send(lambda *_args: None)
+
+    with caplog.at_level("DEBUG", logger=aws_client_module.__name__):
+        client._set_status(ConnectivityStatus.FAILED, "first failure")
+        client._set_status(ConnectivityStatus.FAILED, "connection interrupted")
+        client._set_status(ConnectivityStatus.FAILED)
+
+    messages = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == aws_client_module.__name__
+        and record.getMessage().startswith("Status is")
+    ]
+    assert messages == [
+        f"Status is {ConnectivityStatus.FAILED}, connection interrupted",
+        f"Status is {ConnectivityStatus.FAILED}",
     ]

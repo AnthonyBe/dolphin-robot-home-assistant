@@ -705,7 +705,7 @@ class RestAPI:
         else:
             log_message = f"Status is {status}"
 
-            if message is None:
+            if message is not None:
                 log_message = f"{log_message}, {message}"
 
             _LOGGER.log(log_level, log_message)
