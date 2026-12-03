@@ -669,8 +669,13 @@ def test_repeated_status_log_includes_message(caplog):
         api._set_status(ConnectivityStatus.FAILED, "HTTP 403 from authenticate-user")
         api._set_status(ConnectivityStatus.FAILED)
 
-    messages = [record.getMessage() for record in caplog.records]
-    assert messages[1] == (
-        f"Status is {ConnectivityStatus.FAILED}, HTTP 403 from authenticate-user"
-    )
-    assert messages[2] == f"Status is {ConnectivityStatus.FAILED}"
+    messages = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == rest_api_module.__name__
+        and record.getMessage().startswith("Status is")
+    ]
+    assert messages == [
+        f"Status is {ConnectivityStatus.FAILED}, HTTP 403 from authenticate-user",
+        f"Status is {ConnectivityStatus.FAILED}",
+    ]

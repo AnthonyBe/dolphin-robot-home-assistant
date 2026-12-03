@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Log the reason when a connection status repeats; the check was inverted, so repeated failures logged only `Status is Failed to access API` with no cause
+- Log the reason when a connection status repeats, for both the Maytronics API and AWS IoT; the check was inverted, so repeated failures logged only `Status is Failed to access API` with no cause
 - Add `Reset Filter Indicator` button entity that sends the filter bag indicator reset (`resetFbi`) to the robot, so the indicator can be cleared from Home Assistant after cleaning the filter
 
 ## v1.0.26
