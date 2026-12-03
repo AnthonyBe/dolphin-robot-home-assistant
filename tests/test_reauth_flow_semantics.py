@@ -233,6 +233,39 @@ async def test_cognito_transport_error_keeps_the_otp_step(monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "error_type", "expected"),
+    [
+        (500, "InternalErrorException", "cannot_connect"),
+        (400, "TooManyRequestsException", "cannot_connect"),
+        (400, "UserLambdaValidationException", "invalid_otp"),
+        (400, "InvalidParameterException", "invalid_otp"),
+    ],
+    ids=["server-error", "throttled", "lambda-refused", "bad-request"],
+)
+async def test_cognito_refusal_is_not_a_connection_error(
+    monkeypatch, status, error_type, expected
+):
+    """Only server errors and throttling are reported as a connection problem."""
+
+    async def respond_error(*_args, **_kwargs):
+        message = f"Cognito RespondToAuthChallenge returned {status}"
+        raise CognitoRequestError(
+            message,
+            status=status,
+            error_type=error_type,
+        )
+
+    manager, flow_handler = _otp_manager(monkeypatch, respond_error, _profile_ok)
+
+    result = await manager.async_step_otp({CONF_OTP: "123456"})
+
+    assert result["step_id"] == "otp"
+    assert result["errors"] == {"base": expected}
+    assert hasattr(flow_handler, _FLOW_STATE_ATTR)
+
+
+@pytest.mark.asyncio
 async def test_wrong_code_keeps_the_otp_step(monkeypatch):
     """A code Cognito answers without tokens is still reported as invalid."""
 

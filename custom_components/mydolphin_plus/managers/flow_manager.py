@@ -132,8 +132,11 @@ class IntegrationFlowManager:
             _LOGGER.warning(f"OTP exchange failed: {ex}")
             return self._restart_with_error(state, "otp_expired")
         except CognitoRequestError as ex:
+            # Only a network fault, server error or throttling is worth retrying
+            # with the same code; any other refusal is about the code itself.
             _LOGGER.warning(f"OTP exchange failed: {ex}")
-            return self._show_otp_form(errors={"base": "cannot_connect"})
+            error = "cannot_connect" if ex.retryable else "invalid_otp"
+            return self._show_otp_form(errors={"base": error})
         except LoginError as ex:
             _LOGGER.warning(f"OTP exchange failed: {ex}")
             return self._show_otp_form(errors={"base": "invalid_otp"})
