@@ -145,6 +145,9 @@ WS_RECONNECT_INTERVAL = timedelta(minutes=1)
 # Reconnection backoff settings
 RECONNECT_BACKOFF_BASE = timedelta(minutes=1)  # Initial retry interval
 RECONNECT_BACKOFF_MAX = timedelta(minutes=15)  # Maximum backoff time
+# How long the AWS connection may stay down, with no retry under way, before
+# the coordinator starts one itself
+AWS_RECONNECT_GRACE = timedelta(minutes=2)
 RECONNECT_MAX_ATTEMPTS_BEFORE_MAX = (
     4  # Attempts before reaching max (1, 2, 4, 8, 15 min pattern)
 )
