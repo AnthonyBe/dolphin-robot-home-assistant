@@ -26,7 +26,10 @@
       "invalid_otp": "Code de connexion invalide ou expiré",
       "otp_send_failed": "Échec de l'envoi du code de connexion, vérifiez l'adresse e-mail puis réessayez",
       "invalid_server_details": "Paramètres serveur invalides",
-      "already_configured": "Intégration déjà configurée avec ce nom"
+      "already_configured": "Intégration déjà configurée avec ce nom",
+      "otp_expired": "Le code de connexion a expiré ou a déjà été utilisé. Envoyez un nouveau code et réessayez",
+      "profile_failed": "Le code de connexion a été accepté, mais Maytronics a refusé de charger le compte. Vérifiez que le robot est associé dans l'application MyDolphin Plus, puis réessayez avec un nouveau code",
+      "cannot_connect": "Échec de la connexion"
     },
     "abort": {
       "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]"
@@ -55,7 +58,10 @@
       "invalid_otp": "Code de connexion invalide ou expiré",
       "otp_send_failed": "Échec de l'envoi du code de connexion, vérifiez l'adresse e-mail puis réessayez",
       "invalid_server_details": "Paramètres serveur invalides",
-      "already_configured": "Intégration déjà configurée avec ce nom"
+      "already_configured": "Intégration déjà configurée avec ce nom",
+      "otp_expired": "Le code de connexion a expiré ou a déjà été utilisé. Envoyez un nouveau code et réessayez",
+      "profile_failed": "Le code de connexion a été accepté, mais Maytronics a refusé de charger le compte. Vérifiez que le robot est associé dans l'application MyDolphin Plus, puis réessayez avec un nouveau code",
+      "cannot_connect": "Échec de la connexion"
     }
   },
   "entity": {

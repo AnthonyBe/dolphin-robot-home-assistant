@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Setup and reauthentication no longer report a valid login code as invalid when Maytronics refuses the account request (for example HTTP 403 from `authenticate-user`). The flow returns to the email step with a clear error so you can request a new code, since an accepted code cannot be used twice. A login session Cognito no longer accepts also returns to the email step. A Cognito network fault, server error or throttling keeps the code step with `cannot_connect` so you can retry the same code
 - Add `Reset Filter Indicator` button entity that sends the filter bag indicator reset (`resetFbi`) to the robot, so the indicator can be cleared from Home Assistant after cleaning the filter
 
 ## v1.0.26

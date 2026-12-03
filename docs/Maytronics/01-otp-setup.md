@@ -59,6 +59,12 @@ sequenceDiagram
         FM->>Maytr: POST /mobapi/user/authenticate-user/
         Note right of Maytr: Authorization: Bearer {IdToken}<br/>AppKey: 346BDE92-...-586C<br/>app_version: ios_3.1.7_2
 
+        alt Profile request fails (HTTP error, network error or empty Data)
+            Maytr--xFM: Error
+            FM->>FM: Clear flow state (the code is spent)
+            FM-->>User: Email form (pre-filled), error "profile_failed"
+        end
+
         Maytr-->>FM: Data (Sernum, eSERNUM, robot details)
 
         FM->>FM: Build initial_tokens dict
@@ -74,9 +80,16 @@ sequenceDiagram
             FM->>CF: async_update_entry + async_schedule_reload
             CF-->>User: Integration updated
         end
-    else OTP rejected
+    else Cognito NotAuthorizedException (session expired, used up or too many tries)
         Cognito--xFM: Error
-        FM-->>User: Show error "invalid_otp"
+        FM->>FM: Clear flow state
+        FM-->>User: Email form (pre-filled), error "otp_expired"
+    else Network error, 5xx or TooManyRequestsException
+        Cognito--xFM: Error
+        FM-->>User: OTP form, error "cannot_connect" (same code can be retried)
+    else Other 4xx, or a reply without tokens
+        Cognito--xFM: Error
+        FM-->>User: OTP form, error "invalid_otp"
     end
 ```
 
