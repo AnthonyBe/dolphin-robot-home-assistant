@@ -26,7 +26,10 @@
       "invalid_otp": "Invalid or expired login code",
       "otp_send_failed": "Failed to send login code, check the email and try again",
       "invalid_server_details": "Invalid server details",
-      "already_configured": "Integration already configured with the name"
+      "already_configured": "Integration already configured with the name",
+      "otp_expired": "The login code has expired or was already used. Send a new code and try again",
+      "profile_failed": "The login code was accepted, but Maytronics refused to load the account. Check that the robot is paired in the MyDolphin Plus app, then try again with a new code",
+      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]"
     },
     "abort": {
       "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]"
@@ -55,7 +58,10 @@
       "invalid_otp": "Invalid or expired login code",
       "otp_send_failed": "Failed to send login code, check the email and try again",
       "invalid_server_details": "Invalid server details",
-      "already_configured": "Integration already configured with the name"
+      "already_configured": "Integration already configured with the name",
+      "otp_expired": "The login code has expired or was already used. Send a new code and try again",
+      "profile_failed": "The login code was accepted, but Maytronics refused to load the account. Check that the robot is paired in the MyDolphin Plus app, then try again with a new code",
+      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]"
     }
   },
   "entity": {

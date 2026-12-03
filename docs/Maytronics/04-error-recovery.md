@@ -303,6 +303,27 @@ IGNORED_TRANSITIONS = {ConnectivityStatus.DISCONNECTED: [ConnectivityStatus.FAIL
 
 When the system is already `DISCONNECTED`, a transition to `FAILED` is ignored — the system is already shutting down.
 
+This also means a client that AWS disconnected never reports a later failure, so no signal starts a retry. The reconnect watchdog covers that.
+
+---
+
+## Reconnect Watchdog
+
+Some ways the AWS connection ends start no retry:
+
+- AWS closes the connection: the client goes `DISCONNECTED`, which the coordinator does not act on, and later `FAILED` transitions are ignored
+- A failure arrives while a retry is already under way, and is dropped
+
+Without a retry, commands are not sent (`_publish` logs `Broker is not connected`) until the integration reloads.
+
+So the coordinator records when the AWS client last went to a disconnected status (`_aws_down_since`), and clears it when it reaches `CONNECTING` or `CONNECTED`. On each poll (every 30 seconds), `_reconnect_if_stuck()` starts `_handle_connection_failure()` as a background task when:
+
+- the client has been down for longer than `AWS_RECONNECT_GRACE` (2 minutes)
+- no retry is under way (`_reconnect_pending`)
+- no reauthentication is in progress
+
+Only one retry runs at a time: `_handle_connection_failure()` returns at once while `_reconnect_pending` is set. When a retry finishes and the client is still down, the timer restarts, so the new connection gets the full grace period before the watchdog acts.
+
 ---
 
 ## Coordinator Signal Handling Summary
@@ -323,6 +344,7 @@ When the system is already `DISCONNECTED`, a transition to `FAILED` is ignored �
 | `CONNECTED`     | Reset backoff counter, call `aws_client.update()` (initial shadow get) |
 | `FAILED`        | Trigger `_handle_connection_failure()`                                 |
 | `NOT_CONNECTED` | Trigger `_handle_connection_failure()`                                 |
+| `DISCONNECTED`  | None; the reconnect watchdog retries after `AWS_RECONNECT_GRACE`       |
 
 ---
 
@@ -330,7 +352,7 @@ When the system is already `DISCONNECTED`, a transition to `FAILED` is ignored �
 
 | Module                          | Responsibility                                                                                                                   |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `managers/coordinator.py`       | `_handle_connection_failure()` — backoff logic; `_on_api_status_changed()` / `_on_aws_client_status_changed()` — signal handlers |
+| `managers/coordinator.py`       | `_handle_connection_failure()` — backoff logic; `_reconnect_if_stuck()` — reconnect watchdog; `_on_api_status_changed()` / `_on_aws_client_status_changed()` — signal handlers |
 | `managers/rest_api.py`          | `_handle_client_error()` — 401/404 handling; `_set_status()` — dispatches `SIGNAL_API_STATUS`                                    |
 | `managers/aws_client.py`        | `_on_connection_*()` callbacks — MQTT lifecycle; `_set_status()` — dispatches `SIGNAL_AWS_CLIENT_STATUS`                         |
 | `common/connectivity_status.py` | `ConnectivityStatus` enum, `IGNORED_TRANSITIONS` map                                                                             |

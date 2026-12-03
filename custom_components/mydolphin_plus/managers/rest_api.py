@@ -100,12 +100,15 @@ async def _cognito_call(
                     error_type = json.loads(text).get("__type", "")
                 except json.JSONDecodeError:
                     error_type = ""
+                error_type = error_type.rsplit("#", 1)[-1]
 
-                if error_type.rsplit("#", 1)[-1] == "NotAuthorizedException":
+                if error_type == "NotAuthorizedException":
                     raise CognitoAuthError(f"Cognito {target} rejected authentication")
 
                 raise CognitoRequestError(
-                    f"Cognito {target} returned {response.status}"
+                    f"Cognito {target} returned {response.status}",
+                    status=response.status,
+                    error_type=error_type,
                 )
             return json.loads(text)
     except LoginError:

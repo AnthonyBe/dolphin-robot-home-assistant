@@ -1,5 +1,6 @@
 import logging
 import sys
+import time
 from asyncio import sleep
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -43,6 +44,7 @@ from ..common.consts import (
     ATTR_RESET_FBI,
     ATTR_START_TIME,
     ATTR_STATUS,
+    AWS_RECONNECT_GRACE,
     CLOCK_HOURS_ICON,
     CLOCK_HOURS_NONE,
     CLOCK_HOURS_TEXT,
@@ -165,6 +167,8 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         self._last_update_ws = 0
         self._reconnection_attempts = 0
         self._reauth_in_progress = False
+        self._reconnect_pending = False
+        self._aws_down_since: float | None = None
 
         # MQTT debouncing
         self._mqtt_debouncer = Debouncer(
@@ -421,6 +425,13 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         if entry_id != self._config_manager.entry_id:
             return
 
+        if status.is_disconnected():
+            if self._aws_down_since is None:
+                self._aws_down_since = time.monotonic()
+
+        else:
+            self._aws_down_since = None
+
         if status == ConnectivityStatus.CONNECTED:
             self._reconnection_attempts = 0  # Reset backoff counter on success
             await self._aws_client.update()
@@ -457,6 +468,24 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         _LOGGER.debug("Executed debounced MQTT refresh")
 
     async def _handle_connection_failure(self):
+        # One retry at a time; the watchdog starts another if this one fails
+        if self._reconnect_pending:
+            _LOGGER.debug("Reconnection already under way")
+            return
+
+        self._reconnect_pending = True
+
+        try:
+            await self._reconnect()
+
+        finally:
+            self._reconnect_pending = False
+
+            # Give the new connection time to come up before the watchdog acts
+            if self._aws_down_since is not None:
+                self._aws_down_since = time.monotonic()
+
+    async def _reconnect(self):
         await self._aws_client.terminate()
 
         # Calculate exponential backoff: 1min, 2min, 4min, 8min, 15min (max)
@@ -482,6 +511,8 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         This is the place to pre-process the parameters to lookup tables
         so entities can quickly look up their parameters.
         """
+        self._reconnect_if_stuck()
+
         try:
             api_connected = self._api.status == ConnectivityStatus.CONNECTED
             aws_client_connected = (
@@ -511,6 +542,39 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         except Exception as err:
             raise UpdateFailed(f"Error communicating with API: {err}")
+
+    def _reconnect_if_stuck(self):
+        """
+        Start a retry if the AWS connection has been down too long without one.
+
+        Some ways the connection ends start no retry: AWS closing it leaves
+        the client DISCONNECTED, which then ignores later failures, and a
+        failure while a retry runs is dropped. Without this, commands stay
+        unsent until the integration reloads.
+        """
+        if self._reconnect_pending or self._reauth_in_progress:
+            return
+
+        if self._aws_down_since is None:
+            return
+
+        down_for = time.monotonic() - self._aws_down_since
+
+        if down_for < AWS_RECONNECT_GRACE.total_seconds():
+            return
+
+        _LOGGER.warning(
+            f"AWS IoT connection down for {int(down_for)} seconds with no retry, "
+            f"Status: {self._aws_client.status}, reconnecting"
+        )
+
+        self._aws_down_since = time.monotonic()
+
+        self.config_entry.async_create_background_task(
+            self.hass,
+            self._handle_connection_failure(),
+            "mydolphin_plus_aws_reconnect",
+        )
 
     def _build_data_mapping(self):
         data_mapping = {

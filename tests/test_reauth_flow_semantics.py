@@ -24,6 +24,11 @@ from custom_components.mydolphin_plus.managers.flow_manager import (
     _FLOW_STATE_ATTR,
     IntegrationFlowManager,
 )
+from custom_components.mydolphin_plus.models.exceptions import (
+    CognitoAuthError,
+    CognitoRequestError,
+    LoginError,
+)
 
 
 class DummyFlowHandler:
@@ -126,3 +131,150 @@ async def test_coordinator_reauth_is_started_once_for_expired_token():
 
     assert calls["reauth"] == 1
     assert calls["failure"] == 2
+
+
+class FormFlowHandler(DummyFlowHandler):
+    """Flow handler that records the form shown."""
+
+    def async_show_form(self, step_id, data_schema=None, errors=None):
+        return {"type": "form", "step_id": step_id, "errors": errors}
+
+
+def _otp_manager(monkeypatch, respond_otp, profile):
+    flow_handler = FormFlowHandler()
+    setattr(
+        flow_handler,
+        _FLOW_STATE_ATTR,
+        {
+            "title": "My Dolphin",
+            "email": "user@example.com",
+            "cognito_session": "sess",
+        },
+    )
+
+    async def fake_initialize(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(
+        flow_manager_module, "async_get_clientsession", lambda _hass: object()
+    )
+    monkeypatch.setattr(
+        flow_manager_module.IntegrationInfo, "initialize", fake_initialize
+    )
+    monkeypatch.setattr(flow_manager_module, "cognito_respond_otp", respond_otp)
+    monkeypatch.setattr(flow_manager_module, "fetch_user_profile", profile)
+
+    manager = IntegrationFlowManager(
+        hass=SimpleNamespace(),
+        flow_handler=flow_handler,
+        entry=flow_handler._get_reauth_entry(),
+        source=SOURCE_REAUTH,
+    )
+    return manager, flow_handler
+
+
+async def _accept_otp(*_args, **_kwargs):
+    return {"IdToken": "id-token", "RefreshToken": "refresh-token"}
+
+
+async def _profile_ok(*_args, **_kwargs):
+    return {"Sernum": "serial", "eSERNUM": "motor"}
+
+
+@pytest.mark.asyncio
+async def test_profile_failure_after_accepted_otp_is_not_an_invalid_code(
+    monkeypatch,
+):
+    """A Maytronics error after Cognito accepts the code restarts with a new code."""
+
+    async def profile_forbidden(*_args, **_kwargs):
+        raise LoginError("authenticate-user failed: HTTP 403")
+
+    manager, flow_handler = _otp_manager(monkeypatch, _accept_otp, profile_forbidden)
+
+    result = await manager.async_step_otp({CONF_OTP: "123456"})
+
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": "profile_failed"}
+    assert not hasattr(flow_handler, _FLOW_STATE_ATTR)
+    assert flow_handler.reauth_updates is None
+
+
+@pytest.mark.asyncio
+async def test_rejected_cognito_session_asks_for_a_new_code(monkeypatch):
+    """When Cognito refuses the session, re-entering a code cannot work."""
+
+    async def respond_rejected(*_args, **_kwargs):
+        raise CognitoAuthError("Cognito RespondToAuthChallenge rejected")
+
+    manager, flow_handler = _otp_manager(monkeypatch, respond_rejected, _profile_ok)
+
+    result = await manager.async_step_otp({CONF_OTP: "123456"})
+
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": "otp_expired"}
+    assert not hasattr(flow_handler, _FLOW_STATE_ATTR)
+
+
+@pytest.mark.asyncio
+async def test_cognito_transport_error_keeps_the_otp_step(monkeypatch):
+    """A network error lets the user retry the same code."""
+
+    async def respond_unreachable(*_args, **_kwargs):
+        raise CognitoRequestError("Cognito request failed: timeout")
+
+    manager, flow_handler = _otp_manager(monkeypatch, respond_unreachable, _profile_ok)
+
+    result = await manager.async_step_otp({CONF_OTP: "123456"})
+
+    assert result["step_id"] == "otp"
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert hasattr(flow_handler, _FLOW_STATE_ATTR)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "error_type", "expected"),
+    [
+        (500, "InternalErrorException", "cannot_connect"),
+        (400, "TooManyRequestsException", "cannot_connect"),
+        (400, "UserLambdaValidationException", "invalid_otp"),
+        (400, "InvalidParameterException", "invalid_otp"),
+    ],
+    ids=["server-error", "throttled", "lambda-refused", "bad-request"],
+)
+async def test_cognito_refusal_is_not_a_connection_error(
+    monkeypatch, status, error_type, expected
+):
+    """Only server errors and throttling are reported as a connection problem."""
+
+    async def respond_error(*_args, **_kwargs):
+        message = f"Cognito RespondToAuthChallenge returned {status}"
+        raise CognitoRequestError(
+            message,
+            status=status,
+            error_type=error_type,
+        )
+
+    manager, flow_handler = _otp_manager(monkeypatch, respond_error, _profile_ok)
+
+    result = await manager.async_step_otp({CONF_OTP: "123456"})
+
+    assert result["step_id"] == "otp"
+    assert result["errors"] == {"base": expected}
+    assert hasattr(flow_handler, _FLOW_STATE_ATTR)
+
+
+@pytest.mark.asyncio
+async def test_wrong_code_keeps_the_otp_step(monkeypatch):
+    """A code Cognito answers without tokens is still reported as invalid."""
+
+    async def respond_wrong(*_args, **_kwargs):
+        raise LoginError("OTP rejected by Cognito")
+
+    manager, _flow_handler = _otp_manager(monkeypatch, respond_wrong, _profile_ok)
+
+    result = await manager.async_step_otp({CONF_OTP: "000000"})
+
+    assert result["step_id"] == "otp"
+    assert result["errors"] == {"base": "invalid_otp"}

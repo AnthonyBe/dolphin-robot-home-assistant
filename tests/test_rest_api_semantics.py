@@ -659,6 +659,57 @@ async def test_cognito_error_classification(status, body, expected):
         await _cognito_call(ErrorSession(), "InitiateAuth", {})
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "body", "error_type", "retryable"),
+    [
+        (
+            400,
+            '{"__type": "TooManyRequestsException"}',
+            "TooManyRequestsException",
+            True,
+        ),
+        (
+            400,
+            '{"__type": "com.amazonaws.cognito#UserLambdaValidationException"}',
+            "UserLambdaValidationException",
+            False,
+        ),
+        (500, '{"__type": "InternalErrorException"}', "InternalErrorException", True),
+        (502, "<html>502 Bad Gateway</html>", "", True),
+    ],
+    ids=["throttled", "lambda-refused", "server-error", "html-error-page"],
+)
+async def test_cognito_request_error_keeps_status(status, body, error_type, retryable):
+    """A Cognito answer keeps its status and error name for the caller."""
+
+    class ErrorSession:
+        def post(self, *_args, **_kwargs):
+            return TextResponse(body, status)
+
+    with pytest.raises(CognitoRequestError) as err:
+        await _cognito_call(ErrorSession(), "InitiateAuth", {})
+
+    assert err.value.status == status
+    assert err.value.error_type == error_type
+    assert err.value.retryable is retryable
+
+
+@pytest.mark.asyncio
+async def test_cognito_transport_failure_is_retryable():
+    """A request that never reached Cognito has no status and can be retried."""
+
+    class UnreachableSession:
+        def post(self, *_args, **_kwargs):
+            raise OSError("DNS unavailable")
+
+    with pytest.raises(CognitoRequestError) as err:
+        await _cognito_call(UnreachableSession(), "InitiateAuth", {})
+
+    assert err.value.status is None
+    assert err.value.retryable
+
+
 def test_repeated_status_log_includes_message(caplog):
     """A repeated status logs its reason, as the first change of status does."""
     api = RestAPI(None, DummyConfigManager())
