@@ -151,6 +151,15 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
             # The robot can go offline without any of this entity's data changing
             available = self.available
 
+            # The robot's details have not loaded yet, so there is no state to
+            # show; only a change in availability is worth writing
+            if new_data is None:
+                if self._last_available != available:
+                    self._last_available = available
+                    self.async_write_ha_state()
+
+                return
+
             if self._data != new_data or self._last_available != available:
                 self._last_available = available
 
