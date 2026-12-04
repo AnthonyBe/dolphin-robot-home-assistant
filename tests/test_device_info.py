@@ -90,7 +90,9 @@ def test_devices_from_details(hass: HomeAssistant) -> None:
     assert robot["sw_version"] == "9DE1"
     assert robot["hw_version"] == "S4"
     assert robot["serial_number"] == SERIAL
-    assert robot["via_device"] == next(iter(POWER_SUPPLY))
+    # The link to the power supply is set in the registry, not with the
+    # deprecated via_device
+    assert "via_device" not in robot
 
     power_supply = coordinator.get_power_supply_device()
     assert power_supply["identifiers"] == POWER_SUPPLY
@@ -113,7 +115,9 @@ async def test_device_registry_updated(hass: HomeAssistant) -> None:
         config_entry_id=entry.entry_id, **coordinator.get_device()
     )
 
-    _coordinator(hass, DETAILS, SHADOW, entry)._update_device_registry()
+    loaded = _coordinator(hass, DETAILS, SHADOW, entry)
+    loaded._update_device_registry()
+    loaded._link_robot_to_power_supply()
 
     power_supply = device_registry.async_get_device(identifiers=POWER_SUPPLY)
     robot = device_registry.async_get(robot.id)
@@ -124,6 +128,50 @@ async def test_device_registry_updated(hass: HomeAssistant) -> None:
     assert robot.sw_version == "9DE1"
     assert robot.hw_version == "S4"
     assert power_supply.sw_version == "11.0004"
+
+
+async def test_robot_link_survives_device_info_updates(hass: HomeAssistant) -> None:
+    """Re-adding the robot's entities keeps its link and logs no deprecation."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+
+    device_registry = dr.async_get(hass)
+    coordinator = _coordinator(hass, DETAILS, SHADOW, entry)
+    coordinator._create_power_supply_device()
+    robot = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, **coordinator.get_device()
+    )
+    coordinator._link_robot_to_power_supply()
+
+    # What the entity platform does with each entity's device info
+    device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, **coordinator.get_device()
+    )
+    coordinator._link_robot_to_power_supply()
+
+    power_supply = next(
+        device
+        for device in dr.async_entries_for_config_entry(device_registry, entry.entry_id)
+        if device.identifiers == POWER_SUPPLY
+    )
+    assert device_registry.async_get(robot.id).via_device_id == power_supply.id
+
+
+async def test_robot_link_waits_for_both_devices(hass: HomeAssistant) -> None:
+    """Nothing is linked until the robot and its power supply both exist."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+
+    device_registry = dr.async_get(hass)
+    coordinator = _coordinator(hass, DETAILS, SHADOW, entry)
+
+    coordinator._link_robot_to_power_supply()
+    robot = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, **coordinator.get_device()
+    )
+    coordinator._link_robot_to_power_supply()
+
+    assert device_registry.async_get(robot.id).via_device_id is None
 
 
 def test_power_supply_entity_keeps_its_ids(hass: HomeAssistant) -> None:

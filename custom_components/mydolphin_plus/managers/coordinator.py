@@ -327,7 +327,6 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             serial_number=serial_number,
             hw_version=robot_type,
             sw_version=robot_version.get(DATA_VERSIONS_ROBOT_SW),
-            via_device=(DEFAULT_NAME, self._power_supply_id),
             configuration_url=CONFIGURATION_URL,
         )
 
@@ -355,6 +354,33 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         )
 
         return device_info
+
+    def _link_robot_to_power_supply(self) -> None:
+        """
+        Show the robot as connected through its power supply.
+
+        The link is set by device ID rather than with `via_device` in the robot's
+        device info: Home Assistant 2026.11 deprecated `via_device` (it stops
+        working in 2027.8), and its replacement, `via_device_id`, is not accepted
+        by the older versions this integration still supports.
+        """
+        device_registry = dr.async_get(self.hass)
+        devices = {
+            identifier: device
+            for device in dr.async_entries_for_config_entry(
+                device_registry, self.config_manager.entry.entry_id
+            )
+            for identifier in device.identifiers
+        }
+
+        robot = devices.get((DEFAULT_NAME, self.config_manager.serial_number))
+        power_supply = devices.get((DEFAULT_NAME, self._power_supply_id))
+
+        if robot is None or power_supply is None:
+            return
+
+        if robot.via_device_id != power_supply.id:
+            device_registry.async_update_device(robot.id, via_device_id=power_supply.id)
 
     @property
     def _power_supply_id(self) -> str:
@@ -553,6 +579,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
                 self._set_system_status_details()
 
                 self._update_device_registry()
+                self._link_robot_to_power_supply()
 
             return {}
 
