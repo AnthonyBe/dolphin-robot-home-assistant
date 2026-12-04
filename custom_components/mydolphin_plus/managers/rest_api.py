@@ -38,6 +38,7 @@ from ..common.consts import (
     COGNITO_TARGET_PREFIX,
     DATA_ROBOT_CLEAN_MODES,
     DATA_ROBOT_DETAILS,
+    DATA_ROBOT_FEATURES,
     ID_TOKEN_REFRESH_WINDOW_SECONDS,
     MIN_TOKEN_FETCH_INTERVAL,
     OPTIONAL_REQUEST_TIMEOUT_SECONDS,
@@ -577,7 +578,14 @@ class RestAPI:
         if data is None:
             return
 
-        clean_modes = supported_clean_modes(data.get("features"))
+        # Diagnostics include the API data. Keeping the features reply there
+        # means a downloaded report shows the name the app gives each clean
+        # mode ID, including any this integration doesn't know yet.
+        features = data.get("features")
+        if features is not None:
+            self.data[DATA_ROBOT_FEATURES] = features
+
+        clean_modes = supported_clean_modes(features)
         if clean_modes is not None:
             self.data[DATA_ROBOT_CLEAN_MODES] = clean_modes
 

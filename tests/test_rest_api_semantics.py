@@ -403,8 +403,8 @@ async def test_load_robot_details_failure_keeps_connection():
     assert api.status == ConnectivityStatus.CONNECTED
 
 
-def _features(*clean_mode_ids: str) -> dict:
-    subs = [{"id": feature_id} for feature_id in clean_mode_ids]
+def _features(*clean_modes: str | dict) -> dict:
+    subs = [mode if isinstance(mode, dict) else {"id": mode} for mode in clean_modes]
     return {
         "Status": "1",
         "Data": {"features": [{"id": "90"}, {"id": "2", "subFeatures": subs}]},
@@ -429,11 +429,57 @@ async def test_load_clean_modes_keeps_the_robots_modes():
 
 
 @pytest.mark.asyncio
+async def test_load_clean_modes_knows_water_line_and_ultra_clean():
+    """An AW6 lists feature IDs 24 and 25, which give Water line and Ultra clean."""
+    api = RestAPI(None, DummyConfigManager())
+    api._session = FakeSession(get_payload=_features("291", "23", "25", "24"))
+    api._status = ConnectivityStatus.CONNECTED
+
+    await api._load_clean_modes()
+
+    assert api.data["Clean Modes"] == ["all", "floor", "ultra", "water"]
+
+
+@pytest.mark.asyncio
+async def test_load_clean_modes_accepts_number_ids():
+    """An ID sent as a number maps the same as one sent as text."""
+    api = RestAPI(None, DummyConfigManager())
+    api._session = FakeSession(get_payload=_features({"id": 291}, {"id": 23}))
+    api._status = ConnectivityStatus.CONNECTED
+
+    await api._load_clean_modes()
+
+    assert api.data["Clean Modes"] == ["all", "floor"]
+
+
+@pytest.mark.asyncio
+async def test_load_clean_modes_logs_unknown_entries(caplog):
+    """An unknown mode is logged in full, with the name the app shows."""
+    api = RestAPI(None, DummyConfigManager())
+    api._session = FakeSession(
+        get_payload=_features(
+            {"id": "291", "name": "Regular"}, {"id": "999", "name": "Spot clean"}
+        )
+    )
+    api._status = ConnectivityStatus.CONNECTED
+
+    await api._load_clean_modes()
+
+    assert "Spot clean" in caplog.text
+    assert "999" in caplog.text
+    assert "Regular" not in caplog.text
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "payload",
     [
         {"Status": "0", "Alert": "nope"},
         _features("291", "999"),
+        _features("291", "24"),
+        _features("291", "25"),
+        _features({"id": ["291"]}),
+        {"Status": "1", "Data": {"features": [{"id": ["2"]}]}},
         {"Status": "1", "Data": {"features": [{"id": "90"}]}},
         {"Status": "1", "Data": ["not", "a", "dict"]},
         {"Status": "1", "Data": {"features": {"id": "2"}}},
@@ -442,15 +488,29 @@ async def test_load_clean_modes_keeps_the_robots_modes():
     ],
 )
 async def test_load_clean_modes_failure_keeps_connection(payload):
-    """A failed call, or an unknown mode, leaves the data and status alone."""
+    """A failed call, an unknown mode or a lone 24 or 25 leaves the data alone."""
     api = RestAPI(None, DummyConfigManager())
     api._session = FakeSession(get_payload=payload)
     api._status = ConnectivityStatus.CONNECTED
 
     await api._load_clean_modes()
 
-    assert api.data == {}
+    assert "Clean Modes" not in api.data
     assert api.status == ConnectivityStatus.CONNECTED
+
+
+@pytest.mark.asyncio
+async def test_load_clean_modes_keeps_the_features_reply():
+    """The features reply stays in the API data, even with an unknown mode."""
+    payload = _features({"id": "291", "name": "Regular"}, {"id": "24", "name": "?"})
+    api = RestAPI(None, DummyConfigManager())
+    api._session = FakeSession(get_payload=payload)
+    api._status = ConnectivityStatus.CONNECTED
+
+    await api._load_clean_modes()
+
+    assert "Clean Modes" not in api.data
+    assert api.data["Features"] == payload["Data"]["features"]
 
 
 @pytest.mark.asyncio

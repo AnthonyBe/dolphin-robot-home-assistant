@@ -28,6 +28,16 @@ CLEAN_MODE_FEATURES = {
     "292": None,  # Tic tac
 }
 
+# An AW6 (M600) lists 24 and 25 and cleans in ultra. Which is which is a guess:
+# 22 and 23 are Fast mode and Floor only, the second and third modes in
+# CleanModes, so 24 and 25 are likely the next two. Map them only when the robot
+# lists both, which gives the same modes either way. A robot that lists one of
+# them gets every mode, as for any unknown ID.
+CLEAN_MODE_FEATURE_PAIR = {
+    "24": CleanModes.WATER_LINE,
+    "25": CleanModes.ULTRA_CLEAN,
+}
+
 # Keys of the cycle time presets for each clean mode, which older versions
 # created as entities and kept in storage
 LEGACY_CYCLE_TIME_KEYS = (
@@ -50,22 +60,35 @@ def supported_clean_modes(features: object) -> list[CleanModes] | None:
     if not isinstance(features, list):
         return None
 
+    # The API sends IDs as text. Comparing them as text means an ID sent as a
+    # number still maps, and one sent as a list can't raise a TypeError that
+    # stops setup.
     by_id = {
-        feature.get("id"): feature for feature in features if isinstance(feature, dict)
+        str(feature.get("id")): feature
+        for feature in features
+        if isinstance(feature, dict)
     }
     subs = (by_id.get(CLEANING_MODE_FEATURE) or {}).get("subFeatures")
     if not isinstance(subs, list):
         return None
 
-    ids = [sub.get("id") for sub in subs if isinstance(sub, dict)]
+    entries = [sub for sub in subs if isinstance(sub, dict)]
+    ids = [str(sub.get("id")) for sub in entries]
+
+    known = CLEAN_MODE_FEATURES
+    if CLEAN_MODE_FEATURE_PAIR.keys() <= set(ids):
+        known = CLEAN_MODE_FEATURES | CLEAN_MODE_FEATURE_PAIR
+
     unknown = [
-        feature_id for feature_id in ids if feature_id not in CLEAN_MODE_FEATURES
+        sub for sub, sub_id in zip(entries, ids, strict=True) if sub_id not in known
     ]
     if unknown:
+        # Log the whole entries, which hold the names the app shows, so the IDs
+        # can be added to CLEAN_MODE_FEATURES
         _LOGGER.warning(
-            "Robot lists unknown clean modes, offering all of them, IDs: %s", unknown
+            "Robot lists unknown clean modes, offering all of them: %s", unknown
         )
         return None
 
-    modes = [mode for feature_id in ids if (mode := CLEAN_MODE_FEATURES[feature_id])]
+    modes = [mode for sub_id in ids if (mode := known[sub_id])]
     return modes or None
