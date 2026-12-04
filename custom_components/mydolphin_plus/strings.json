@@ -32,7 +32,8 @@
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]"
     },
     "abort": {
-      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]"
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
+      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]"
     }
   },
   "options": {
@@ -282,6 +283,9 @@
     }
   },
   "exceptions": {
+    "robot_already_set_up": {
+      "message": "This robot is already set up as {title}. Delete this entry to stop the two from competing for the robot."
+    },
     "cycle_time_needs_cleaning": {
       "message": "The robot only accepts a new cycle time while it is cleaning."
     },

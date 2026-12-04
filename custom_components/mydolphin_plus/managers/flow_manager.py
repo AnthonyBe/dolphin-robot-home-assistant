@@ -55,6 +55,7 @@ class IntegrationFlowManager:
         )
         self._is_reauth = self._source == SOURCE_REAUTH
         self._flow_id = "user" if entry is None or self._is_reauth else "init"
+        self._is_new_entry = entry is None and not self._is_reauth
         self._integration_info = IntegrationInfo()
 
     async def async_step(self, user_input: dict | None = None):
@@ -79,6 +80,11 @@ class IntegrationFlowManager:
 
         if not email:
             return self._show_user_form(user_input, errors={"base": "invalid_account"})
+
+        # Each account has one robot, so an account that is already set up
+        # stops here, before a login code goes out
+        if self._is_new_entry:
+            self._flow_handler._async_abort_entries_match({CONF_USERNAME: email})
 
         session = async_get_clientsession(self._hass)
         await self._integration_info.initialize(self._hass)
@@ -155,12 +161,19 @@ class IntegrationFlowManager:
             )
             return self._restart_with_error(state, "profile_failed")
 
+        # The robot's serial number is the entry's unique ID. It catches a robot
+        # set up under another account, or under an email with different case
+        serial_number = profile.get("Sernum")
+        if self._is_new_entry and serial_number:
+            await self._flow_handler.async_set_unique_id(serial_number)
+            self._flow_handler._abort_if_unique_id_configured()
+
         expires_at = time.time() + int(auth.get("ExpiresIn", 3600))
         initial_tokens = {
             STORAGE_DATA_ID_TOKEN: auth["IdToken"],
             STORAGE_DATA_REFRESH_TOKEN: auth.get("RefreshToken"),
             STORAGE_DATA_ID_TOKEN_EXPIRES_AT: expires_at,
-            STORAGE_DATA_SERIAL_NUMBER: profile.get("Sernum"),
+            STORAGE_DATA_SERIAL_NUMBER: serial_number,
             STORAGE_DATA_MOTOR_UNIT_SERIAL: profile.get("eSERNUM"),
         }
 

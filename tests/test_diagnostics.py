@@ -4,16 +4,28 @@ from __future__ import annotations
 
 import time
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.mydolphin_plus.common.connectivity_status import (
     ConnectivityStatus,
 )
-from custom_components.mydolphin_plus.common.consts import TO_REDACT
+from custom_components.mydolphin_plus.common.consts import (
+    DEFAULT_NAME,
+    DOMAIN,
+    TO_REDACT,
+)
+from custom_components.mydolphin_plus.diagnostics import _async_device_as_dict
 from custom_components.mydolphin_plus.managers.coordinator import (
     MyDolphinPlusCoordinator,
 )
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 
 def _make_coordinator() -> MyDolphinPlusCoordinator:
@@ -116,3 +128,26 @@ def test_diagnostics_show_no_down_time_while_connected() -> None:
     connection = coordinator.get_device_debug_data()["connection"]
 
     assert connection["aws_down_seconds_since_drop_or_retry"] is None
+
+
+async def test_diagnostics_list_the_entrys_entities(hass: HomeAssistant) -> None:
+    """The robot's entities are listed from the device this entry owns."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    robot_ids = {(DEFAULT_NAME, "S1")}
+
+    robot = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers=robot_ids, name="Poolbot"
+    )
+    er.async_get(hass).async_get_or_create(
+        "sensor", DOMAIN, "status", config_entry=entry, device_id=robot.id
+    )
+
+    coordinator = _make_coordinator()
+    coordinator.hass = hass
+    coordinator._config_manager.entry = entry
+
+    data = _async_device_as_dict(hass, coordinator.find_device(robot_ids))
+
+    assert data["home_assistant"]["name"] == "Poolbot"
+    assert len(data["home_assistant"]["entities"]) == 1

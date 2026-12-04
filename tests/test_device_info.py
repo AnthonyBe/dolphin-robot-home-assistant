@@ -137,3 +137,19 @@ def test_power_supply_entity_keeps_its_ids(hass: HomeAssistant) -> None:
     assert rssi.name == "Willy RSSI"
     assert rssi.unique_id == "sensor_serial_willy_rssi"
     assert vacuum.device_info["identifiers"] == ROBOT
+
+
+async def test_find_device_only_returns_this_entrys_device(hass: HomeAssistant) -> None:
+    """Another entry's device with the same identifiers is not this entry's."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    other = MockConfigEntry(domain=DOMAIN)
+    other.add_to_hass(hass)
+
+    device_registry = dr.async_get(hass)
+    robot = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers=ROBOT
+    )
+
+    assert _coordinator(hass, LOGIN, {}, entry).find_device(ROBOT) == robot
+    assert _coordinator(hass, LOGIN, {}, other).find_device(ROBOT) is None

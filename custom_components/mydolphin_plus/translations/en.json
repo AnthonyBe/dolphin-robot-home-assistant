@@ -1,7 +1,8 @@
 {
   "config": {
     "abort": {
-      "reauth_successful": "Reauthentication was successful"
+      "reauth_successful": "Reauthentication was successful",
+      "already_configured": "Device is already configured"
     },
     "error": {
       "already_configured": "Integration already configured with the name",
@@ -282,6 +283,9 @@
     }
   },
   "exceptions": {
+    "robot_already_set_up": {
+      "message": "This robot is already set up as {title}. Delete this entry to stop the two from competing for the robot."
+    },
     "cycle_time_needs_cleaning": {
       "message": "The robot only accepts a new cycle time while it is cleaning."
     },

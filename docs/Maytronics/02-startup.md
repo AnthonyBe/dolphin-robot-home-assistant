@@ -2,6 +2,10 @@
 
 On load, the coordinator initializes the REST API (token refresh + profile), fetches AWS IoT credentials, then connects the MQTT client.
 
+Before that, setup gives the config entry the robot's serial number (`Sernum`) as its unique ID. Older versions set none, so a robot could be set up twice. If another entry already holds the serial, setup fails with a message naming that entry, and the user deletes the duplicate.
+
+Since Home Assistant 2026.11 a device belongs to one config entry, so a duplicate entry also has its own copy of the robot and power supply devices. The integration looks devices up among its own entry's devices (`find_device`). A lookup by identifiers alone can return the duplicate's copy, which has no entities.
+
 > **Note**: This document contains Mermaid diagrams. To view them properly:
 >
 > - On GitHub: Diagrams render automatically

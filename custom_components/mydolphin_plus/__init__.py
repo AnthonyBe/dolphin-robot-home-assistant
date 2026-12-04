@@ -18,6 +18,7 @@ from homeassistant.const import (
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import slugify
@@ -86,6 +87,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         is_initialized = config_manager.is_initialized
 
         if is_initialized:
+            _claim_robot(hass, entry, config_manager.serial_number)
+
             _remove_battery_entity(hass, entry)
             _remove_old_cycle_time_entities(hass, entry)
             _set_suggested_time_units(hass, entry)
@@ -105,6 +108,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         initialized = is_initialized
 
+    except ConfigEntryError:
+        raise
+
     except LoginError:
         _LOGGER.info(f"Failed to login {DEFAULT_NAME} API, cannot log integration")
 
@@ -117,6 +123,32 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
 
     return initialized
+
+
+def _claim_robot(
+    hass: HomeAssistant, entry: ConfigEntry, serial_number: str | None
+) -> None:
+    """
+    Make the robot's serial number the entry's unique ID.
+
+    Older versions set no unique ID, so the same robot could be set up twice.
+    Each entry then opens its own AWS connection, and their entities share
+    unique IDs, so Home Assistant only keeps one entry's copy. The first entry
+    to start claims the robot, and any other entry for it fails to set up.
+    """
+    if not serial_number:
+        return
+
+    for other in hass.config_entries.async_entries(DOMAIN):
+        if other.entry_id != entry.entry_id and other.unique_id == serial_number:
+            raise ConfigEntryError(
+                translation_domain=DOMAIN,
+                translation_key="robot_already_set_up",
+                translation_placeholders={"title": other.title},
+            )
+
+    if entry.unique_id != serial_number:
+        hass.config_entries.async_update_entry(entry, unique_id=serial_number)
 
 
 def _remove_battery_entity(hass: HomeAssistant, entry: ConfigEntry):

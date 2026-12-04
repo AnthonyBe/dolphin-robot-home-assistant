@@ -1,7 +1,8 @@
 {
   "config": {
     "abort": {
-      "reauth_successful": "Riautenticazione completata"
+      "reauth_successful": "Riautenticazione completata",
+      "already_configured": "Il dispositivo è già configurato"
     },
     "error": {
       "already_configured": "Integrazione gi\u00e0 configurata con il nome",
@@ -282,6 +283,9 @@
     }
   },
   "exceptions": {
+    "robot_already_set_up": {
+      "message": "Questo robot è già configurato come {title}. Elimina questa voce per evitare che le due si contendano il robot."
+    },
     "cycle_time_needs_cleaning": {
       "message": "Il robot accetta un nuovo tempo di ciclo solo durante la pulizia."
     },

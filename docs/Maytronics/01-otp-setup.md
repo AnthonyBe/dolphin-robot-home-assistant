@@ -33,6 +33,10 @@ sequenceDiagram
     CF->>FM: async_step_user(user_input)
     FM->>FM: Validate email is not empty
 
+    alt New setup and an entry already has this email
+        FM-->>User: Abort "already_configured" (no code sent)
+    end
+
     FM->>Cognito: POST InitiateAuth
     Note right of Cognito: AuthFlow: CUSTOM_AUTH<br/>ClientId: 4ed12eq...2na<br/>USERNAME: user email
 
@@ -66,6 +70,10 @@ sequenceDiagram
         end
 
         Maytr-->>FM: Data (Sernum, eSERNUM, robot details)
+
+        alt New setup and an entry already has this Sernum as its unique ID
+            FM-->>User: Abort "already_configured"
+        end
 
         FM->>FM: Build initial_tokens dict
         Note over FM: IdToken, RefreshToken,<br/>ExpiresAt, Sernum, eSERNUM

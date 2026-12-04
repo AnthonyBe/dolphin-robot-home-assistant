@@ -369,14 +369,30 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             **self.get_power_supply_device(),
         )
 
+    def find_device(self, identifiers: set[tuple[str, str]]) -> dr.DeviceEntry | None:
+        """
+        Return this entry's device with any of the identifiers.
+
+        Since Home Assistant 2026.11 a device belongs to one config entry, so two
+        entries for the same robot each get their own copy of its devices. A
+        lookup by identifiers alone can return the other entry's copy, which has
+        none of this entry's entities.
+        """
+        device_registry = dr.async_get(self.hass)
+        devices = dr.async_entries_for_config_entry(
+            device_registry, self.config_manager.entry.entry_id
+        )
+
+        return next(
+            (device for device in devices if device.identifiers & identifiers), None
+        )
+
     def _update_device_registry(self):
         """Copy the product and versions onto the devices once they load."""
         device_registry = dr.async_get(self.hass)
 
         for device_info in (self.get_power_supply_device(), self.get_device()):
-            device = device_registry.async_get_device(
-                identifiers=device_info["identifiers"]
-            )
+            device = self.find_device(device_info["identifiers"])
 
             if device is None:
                 continue
