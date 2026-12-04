@@ -280,8 +280,24 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
     def get_device_debug_data(self) -> dict:
         config_data = self._config_manager.get_debug_data()
 
+        # The timer restarts when a retry ends, so this counts from the drop or
+        # from the last retry, whichever came later
+        aws_down_for = (
+            None
+            if self._aws_down_since is None
+            else int(time.monotonic() - self._aws_down_since)
+        )
+
         data = {
             "config": config_data,
+            "connection": {
+                "api_status": self._api.status,
+                "aws_status": self._aws_client.status,
+                "aws_down_seconds_since_drop_or_retry": aws_down_for,
+                "reconnect_running": self._reconnect_pending,
+                "reconnect_attempts": self._reconnection_attempts,
+                "reauth_in_progress": self._reauth_in_progress,
+            },
             "api": self.api_data,
             "aws_client": self._aws_client.data,
         }

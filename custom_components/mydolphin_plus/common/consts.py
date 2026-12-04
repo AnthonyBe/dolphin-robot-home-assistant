@@ -124,6 +124,7 @@ DATA_LED_INTENSITY = "ledIntensity"
 DATA_LED_ENABLE = "ledEnable"
 DATA_DEBUG_WIFI_RSSI = "WIFI_RSSI"
 DATA_WIFI_NETWORK_NAME = "netName"
+DATA_DYNAMIC_TOPICS = "dynamicTopics"
 
 DATA_ERROR_CODE = "errorCode"
 DATA_ERROR_TURN_ON_COUNT = "turnOnCount"
@@ -249,8 +250,10 @@ DATA_ROBOT_PRODUCT_NAME = "Product Name"
 DATA_ROBOT_PRODUCT_DESCRIPTION = "Product Description"
 DATA_ROBOT_CLEAN_MODES = "Clean Modes"
 
+DATA_ROBOT_MOTOR_UNIT_SERIAL = "Motor Unit Serial"
+
 DATA_ROBOT_DETAILS = {
-    "SERNUM": "Motor Unit Serial",
+    "SERNUM": DATA_ROBOT_MOTOR_UNIT_SERIAL,
     "PARTNAME": DATA_ROBOT_PRODUCT_NAME,
     "PARTDES": DATA_ROBOT_PRODUCT_DESCRIPTION,
     "AppName": "Application Name",
@@ -371,12 +374,23 @@ TOKEN_PARAMS = [
     AWS_CREDENTIALS_EXPIRY,
 ]
 
+# Keys whose values diagnostics and logs hide: anything that grants access to
+# the account or identifies the user or their robot. Users attach diagnostics
+# to public issues. The times tokens were fetched and expire stay visible,
+# since they show whether a refresh failed and give nothing away.
 TO_REDACT = [
     API_RESPONSE_DATA_TOKEN,
     API_RESPONSE_DATA_ACCESS_KEY_ID,
     API_RESPONSE_DATA_SECRET_ACCESS_KEY,
-    DYNAMIC_CONTENT_SERIAL_NUMBER,
     CONF_USERNAME,
+    STORAGE_DATA_ID_TOKEN,
+    STORAGE_DATA_REFRESH_TOKEN,
+    STORAGE_DATA_SERIAL_NUMBER,
+    STORAGE_DATA_MOTOR_UNIT_SERIAL,
+    DATA_ROBOT_MOTOR_UNIT_SERIAL,
+    DYNAMIC_CONTENT_SERIAL_NUMBER,
+    DYNAMIC_CONTENT_MOTOR_UNIT_SERIAL,
+    # The robot's MQTT topic names contain its serial number
+    DATA_DYNAMIC_TOPICS,
+    DATA_WIFI_NETWORK_NAME,
 ]
-
-TO_REDACT.extend(TOKEN_PARAMS)

@@ -354,10 +354,7 @@ class RestAPI:
         if not await self._authenticate_user():
             return
 
-        self._set_status(
-            ConnectivityStatus.TEMPORARY_CONNECTED,
-            f"profile loaded for {self._config_manager.serial_number}",
-        )
+        self._set_status(ConnectivityStatus.TEMPORARY_CONNECTED, "profile loaded")
 
         await self._refresh_aws_credentials()
 
