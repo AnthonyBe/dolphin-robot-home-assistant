@@ -5,10 +5,10 @@
   "codeowners": ["@sh00t2kill", "@lordlala", "@elad-bar"],
   "config_flow": true,
   "dependencies": ["http"],
-  "documentation": "https://github.com/sh00t2kill/dolphin-robot",
+  "documentation": "https://github.com/sebr/dolphin-robot-home-assistant",
   "integration_type": "device",
   "iot_class": "cloud_push",
-  "issue_tracker": "https://github.com/sh00t2kill/dolphin-robot/issues",
+  "issue_tracker": "https://github.com/sebr/dolphin-robot-home-assistant/issues",
   "requirements": ["awsiotsdk"],
   "version": "v1.1.2"
 }
