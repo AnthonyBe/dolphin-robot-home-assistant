@@ -35,8 +35,7 @@ def _async_get_diagnostics(
     """Return diagnostics for a config entry."""
     _LOGGER.debug("Getting diagnostic information")
 
-    device_data = coordinator.get_device()
-    identifiers = device_data.get("identifiers")
+    identifiers = coordinator.get_device_fields()["identifiers"]
     debug_data = coordinator.get_device_debug_data()
 
     data = async_redact_data(debug_data, TO_REDACT)
@@ -46,7 +45,9 @@ def _async_get_diagnostics(
 
     _LOGGER.debug("Getting diagnostic information for all devices")
 
-    power_supply_identifiers = coordinator.get_power_supply_device().get("identifiers")
+    power_supply_identifiers = coordinator.get_power_supply_device_fields()[
+        "identifiers"
+    ]
 
     data.update(
         device=_async_device_as_dict(hass, coordinator.find_device(identifiers)),

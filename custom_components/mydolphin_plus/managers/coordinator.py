@@ -4,6 +4,7 @@ import time
 from asyncio import sleep
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.components.button import SERVICE_PRESS
 from homeassistant.components.number.const import SERVICE_SET_VALUE
@@ -306,6 +307,17 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
     def get_device(self) -> DeviceInfo:
         """Return the robot, which connects to the cloud through the power supply."""
+        return DeviceInfo(**self.get_device_fields())
+
+    def get_device_fields(self) -> dict[str, Any]:
+        """
+        Return the robot's device fields as a plain dict.
+
+        Home Assistant 2026.12 made DeviceInfo a dataclass and deprecated reading
+        or unpacking it like a mapping, while 2026.1 still has a TypedDict. The
+        integration reads and registers devices from this dict, which works the
+        same on both, and wraps it in a DeviceInfo only for the entities.
+        """
         data = self.api_data
 
         versions = self.aws_data.get(DATA_SECTION_VERSIONS, {})
@@ -318,22 +330,24 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         serial_number = self.config_manager.serial_number
 
-        device_info = DeviceInfo(
-            identifiers={(DEFAULT_NAME, serial_number)},
-            name=self.robot_name,
-            model=data.get(DATA_ROBOT_PRODUCT_DESCRIPTION),
-            model_id=data.get(DATA_ROBOT_PRODUCT_NAME),
-            manufacturer=MANUFACTURER,
-            serial_number=serial_number,
-            hw_version=robot_type,
-            sw_version=robot_version.get(DATA_VERSIONS_ROBOT_SW),
-            configuration_url=CONFIGURATION_URL,
-        )
-
-        return device_info
+        return {
+            "identifiers": {(DEFAULT_NAME, serial_number)},
+            "name": self.robot_name,
+            "model": data.get(DATA_ROBOT_PRODUCT_DESCRIPTION),
+            "model_id": data.get(DATA_ROBOT_PRODUCT_NAME),
+            "manufacturer": MANUFACTURER,
+            "serial_number": serial_number,
+            "hw_version": robot_type,
+            "sw_version": robot_version.get(DATA_VERSIONS_ROBOT_SW),
+            "configuration_url": CONFIGURATION_URL,
+        }
 
     def get_power_supply_device(self) -> DeviceInfo:
         """Return the power supply, which holds the Wi-Fi and cloud connection."""
+        return DeviceInfo(**self.get_power_supply_device_fields())
+
+    def get_power_supply_device_fields(self) -> dict[str, Any]:
+        """Return the power supply's device fields as a plain dict."""
         versions = self.aws_data.get(DATA_SECTION_VERSIONS, {})
         pws_version = versions.get(DATA_VERSIONS_PWS, {})
 
@@ -343,17 +357,15 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         if hw_version == "00":
             hw_version = None
 
-        device_info = DeviceInfo(
-            identifiers={(DEFAULT_NAME, self._power_supply_id)},
-            name=f"{self.robot_name} Power Supply",
-            manufacturer=MANUFACTURER,
-            model="Power Supply",
-            hw_version=hw_version,
-            sw_version=pws_version.get(DATA_VERSIONS_PWS_SW),
-            configuration_url=CONFIGURATION_URL,
-        )
-
-        return device_info
+        return {
+            "identifiers": {(DEFAULT_NAME, self._power_supply_id)},
+            "name": f"{self.robot_name} Power Supply",
+            "manufacturer": MANUFACTURER,
+            "model": "Power Supply",
+            "hw_version": hw_version,
+            "sw_version": pws_version.get(DATA_VERSIONS_PWS_SW),
+            "configuration_url": CONFIGURATION_URL,
+        }
 
     def _link_robot_to_power_supply(self) -> None:
         """
@@ -392,7 +404,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         device_registry.async_get_or_create(
             config_entry_id=self.config_manager.entry.entry_id,
-            **self.get_power_supply_device(),
+            **self.get_power_supply_device_fields(),
         )
 
     def find_device(self, identifiers: set[tuple[str, str]]) -> dr.DeviceEntry | None:
@@ -417,14 +429,17 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         """Copy the product and versions onto the devices once they load."""
         device_registry = dr.async_get(self.hass)
 
-        for device_info in (self.get_power_supply_device(), self.get_device()):
-            device = self.find_device(device_info["identifiers"])
+        for fields in (
+            self.get_power_supply_device_fields(),
+            self.get_device_fields(),
+        ):
+            device = self.find_device(fields["identifiers"])
 
             if device is None:
                 continue
 
             changes = {
-                key: device_info.get(key)
+                key: fields.get(key)
                 for key in (
                     "model",
                     "model_id",
@@ -432,8 +447,8 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
                     "sw_version",
                     "serial_number",
                 )
-                if device_info.get(key) is not None
-                and getattr(device, key) != device_info.get(key)
+                if fields.get(key) is not None
+                and getattr(device, key) != fields.get(key)
             }
 
             if changes:
