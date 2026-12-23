@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import slugify
@@ -23,6 +24,8 @@ from custom_components.mydolphin_plus.common.entity_descriptions import (
 from custom_components.mydolphin_plus.managers.coordinator import (
     MyDolphinPlusCoordinator,
 )
+
+from . import device_info_value
 
 SERIAL = "serial"
 ROBOT = {(DEFAULT_NAME, SERIAL)}
@@ -57,8 +60,8 @@ def _coordinator(
     coordinator._config_manager = SimpleNamespace(
         serial_number=SERIAL,
         entry=entry,
-        get_entity_name=lambda description, device_info: (
-            f"{device_info['name']} {description.name}"
+        get_entity_name=lambda description, device_name: (
+            f"{device_name} {description.name}"
         ),
     )
 
@@ -73,26 +76,28 @@ def test_devices_before_details(hass: HomeAssistant) -> None:
     """Before the details and shadow load the product and versions are unknown."""
     coordinator = _coordinator(hass, LOGIN, {})
 
-    assert coordinator.get_device()["model"] is None
-    assert coordinator.get_device()["model_id"] is None
-    assert coordinator.get_device()["sw_version"] is None
-    assert coordinator.get_power_supply_device()["sw_version"] is None
+    assert coordinator.get_device_fields()["model"] is None
+    assert coordinator.get_device_fields()["model_id"] is None
+    assert coordinator.get_device_fields()["sw_version"] is None
+    assert coordinator.get_power_supply_device_fields()["sw_version"] is None
 
 
 def test_devices_from_details(hass: HomeAssistant) -> None:
     """Each device gets its own versions; the robot links to the power supply."""
     coordinator = _coordinator(hass, DETAILS, SHADOW)
 
-    robot = coordinator.get_device()
+    robot = coordinator.get_device_fields()
     assert robot["identifiers"] == ROBOT
     assert robot["model"] == "DOLPHIN PREMIUM 2000 AU"
     assert robot["model_id"] == "99996291-PR2AU"
     assert robot["sw_version"] == "9DE1"
     assert robot["hw_version"] == "S4"
     assert robot["serial_number"] == SERIAL
-    assert robot["via_device"] == next(iter(POWER_SUPPLY))
+    # The link to the power supply is set in the registry, not with the
+    # deprecated via_device
+    assert "via_device" not in robot
 
-    power_supply = coordinator.get_power_supply_device()
+    power_supply = coordinator.get_power_supply_device_fields()
     assert power_supply["identifiers"] == POWER_SUPPLY
     assert power_supply["name"] == "Willy Power Supply"
     assert power_supply["sw_version"] == "11.0004"
@@ -110,12 +115,14 @@ async def test_device_registry_updated(hass: HomeAssistant) -> None:
     coordinator = _coordinator(hass, LOGIN, {}, entry)
     coordinator._create_power_supply_device()
     robot = device_registry.async_get_or_create(
-        config_entry_id=entry.entry_id, **coordinator.get_device()
+        config_entry_id=entry.entry_id, **coordinator.get_device_fields()
     )
 
-    _coordinator(hass, DETAILS, SHADOW, entry)._update_device_registry()
+    loaded = _coordinator(hass, DETAILS, SHADOW, entry)
+    loaded._update_device_registry()
+    loaded._link_robot_to_power_supply()
 
-    power_supply = device_registry.async_get_device(identifiers=POWER_SUPPLY)
+    power_supply = coordinator.find_device(POWER_SUPPLY)
     robot = device_registry.async_get(robot.id)
 
     assert robot.via_device_id == power_supply.id
@@ -126,6 +133,50 @@ async def test_device_registry_updated(hass: HomeAssistant) -> None:
     assert power_supply.sw_version == "11.0004"
 
 
+async def test_robot_link_survives_device_info_updates(hass: HomeAssistant) -> None:
+    """Re-adding the robot's entities keeps its link and logs no deprecation."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+
+    device_registry = dr.async_get(hass)
+    coordinator = _coordinator(hass, DETAILS, SHADOW, entry)
+    coordinator._create_power_supply_device()
+    robot = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, **coordinator.get_device_fields()
+    )
+    coordinator._link_robot_to_power_supply()
+
+    # What the entity platform does with each entity's device info
+    device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, **coordinator.get_device_fields()
+    )
+    coordinator._link_robot_to_power_supply()
+
+    power_supply = next(
+        device
+        for device in dr.async_entries_for_config_entry(device_registry, entry.entry_id)
+        if device.identifiers == POWER_SUPPLY
+    )
+    assert device_registry.async_get(robot.id).via_device_id == power_supply.id
+
+
+async def test_robot_link_waits_for_both_devices(hass: HomeAssistant) -> None:
+    """Nothing is linked until the robot and its power supply both exist."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+
+    device_registry = dr.async_get(hass)
+    coordinator = _coordinator(hass, DETAILS, SHADOW, entry)
+
+    coordinator._link_robot_to_power_supply()
+    robot = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, **coordinator.get_device_fields()
+    )
+    coordinator._link_robot_to_power_supply()
+
+    assert device_registry.async_get(robot.id).via_device_id is None
+
+
 def test_power_supply_entity_keeps_its_ids(hass: HomeAssistant) -> None:
     """Moving an entity to the power supply keeps its name and unique ID."""
     coordinator = _coordinator(hass, DETAILS, SHADOW)
@@ -133,10 +184,10 @@ def test_power_supply_entity_keeps_its_ids(hass: HomeAssistant) -> None:
     rssi = MyDolphinPlusBaseEntity(_description(DATA_KEY_RSSI), coordinator)
     vacuum = MyDolphinPlusBaseEntity(_description(DATA_KEY_VACUUM), coordinator)
 
-    assert rssi.device_info["identifiers"] == POWER_SUPPLY
+    assert device_info_value(rssi.device_info, "identifiers") == POWER_SUPPLY
     assert rssi.name == "Willy RSSI"
     assert rssi.unique_id == "sensor_serial_willy_rssi"
-    assert vacuum.device_info["identifiers"] == ROBOT
+    assert device_info_value(vacuum.device_info, "identifiers") == ROBOT
 
 
 async def test_find_device_only_returns_this_entrys_device(hass: HomeAssistant) -> None:
@@ -153,3 +204,40 @@ async def test_find_device_only_returns_this_entrys_device(hass: HomeAssistant) 
 
     assert _coordinator(hass, LOGIN, {}, entry).find_device(ROBOT) == robot
     assert _coordinator(hass, LOGIN, {}, other).find_device(ROBOT) is None
+
+
+def test_device_infos_match_their_fields(hass: HomeAssistant) -> None:
+    """The entities' device infos carry the fields the registry is given."""
+    coordinator = _coordinator(hass, DETAILS, SHADOW)
+
+    for device_info, fields in (
+        (coordinator.get_device(), coordinator.get_device_fields()),
+        (
+            coordinator.get_power_supply_device(),
+            coordinator.get_power_supply_device_fields(),
+        ),
+    ):
+        for key, value in fields.items():
+            assert device_info_value(device_info, key) == value
+
+
+async def test_no_device_info_deprecation_warnings(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """
+    Creating, updating and naming devices reads no DeviceInfo like a mapping.
+
+    Home Assistant 2026.12 logs a warning for each mapping-style read or unpack
+    of a DeviceInfo. The minimum version logs nothing either way, so this guards
+    current releases.
+    """
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+
+    coordinator = _coordinator(hass, DETAILS, SHADOW, entry)
+    coordinator._create_power_supply_device()
+    coordinator._update_device_registry()
+    MyDolphinPlusBaseEntity(_description(DATA_KEY_RSSI), coordinator)
+    MyDolphinPlusBaseEntity(_description(DATA_KEY_VACUUM), coordinator)
+
+    assert "DeviceInfo" not in caplog.text

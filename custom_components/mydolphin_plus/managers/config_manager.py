@@ -10,7 +10,6 @@ from homeassistant.config_entries import STORAGE_VERSION, ConfigEntry
 from homeassistant.const import CONF_NAME, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import translation
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.json import JSONEncoder
 from homeassistant.helpers.storage import Store
 
@@ -216,11 +215,10 @@ class ConfigManager:
     def get_entity_name(
         self,
         entity_description: MyDolphinPlusEntityDescription,
-        device_info: DeviceInfo,
+        device_name: str | None,
     ) -> str:
         entity_key = entity_description.key
 
-        device_name = device_info.get("name")
         platform = entity_description.platform
 
         translated_name = self.get_translation(
