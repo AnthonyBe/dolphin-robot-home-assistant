@@ -1,13 +1,17 @@
 # Changelog
 
-## Unreleased
+## v1.2.0
 
 - Link the robot to its power supply by device ID instead of with `via_device`, which Home Assistant 2026.11 deprecated (it stops working in 2027.8). Removes the `calls device_registry.async_get_or_create with a deprecated via_device parameter` warning at startup
+- Stop the seven `DeviceInfo` warnings at startup on Home Assistant 2026.12, where reading device info like a dictionary is deprecated (it stops working in 2027.12)
+- Entities no longer log `Failed to update ..., Error: 'NoneType' object is not iterable, Line: 158` at startup. An entity could update before the robot's details had loaded, and the update then tried to read data that did not exist yet; it now waits for the data, still showing the robot going offline
+- Point the documentation link, issue tracker and changelog link at `sebr/dolphin-robot-home-assistant`. Home Assistant's warnings about the integration told users to report bugs to `sh00t2kill/dolphin-robot`
+
+## v1.1.0 to v1.1.3
+
 - Log the reason when a connection status repeats, for both the Maytronics API and AWS IoT; the check was inverted, so repeated failures logged only `Status is Failed to access API` with no cause
 - Setup and reauthentication no longer report a valid login code as invalid when Maytronics refuses the account request (for example HTTP 403 from `authenticate-user`). The flow returns to the email step with a clear error so you can request a new code, since an accepted code cannot be used twice. A login session Cognito no longer accepts also returns to the email step. A Cognito network fault, server error or throttling keeps the code step with `cannot_connect` so you can retry the same code
 - Add `Reset Filter Indicator` button entity that sends the filter bag indicator reset (`resetFbi`) to the robot, so the indicator can be cleared from Home Assistant after cleaning the filter
-- Entities no longer log `Failed to update ..., Error: 'NoneType' object is not iterable, Line: 158` at startup. An entity could update before the robot's details had loaded, and the update then tried to read data that did not exist yet; it now waits for the data, still showing the robot going offline
-- Point the documentation link, issue tracker and changelog link at this repository. Home Assistant's warnings about the integration told users to report bugs to `sh00t2kill/dolphin-robot`
 
 ## v1.0.26
 
