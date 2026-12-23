@@ -16,6 +16,7 @@ from homeassistant.components.vacuum import (
     SERVICE_START,
     VacuumActivity,
 )
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_ICON,
     ATTR_MODE,
@@ -136,6 +137,8 @@ from .config_manager import ConfigManager
 from .rest_api import RestAPI
 
 _LOGGER = logging.getLogger(__name__)
+
+type MyDolphinPlusConfigEntry = ConfigEntry[MyDolphinPlusCoordinator]
 
 
 class MyDolphinPlusCoordinator(DataUpdateCoordinator):

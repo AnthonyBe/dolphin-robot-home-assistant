@@ -38,7 +38,10 @@ from .common.consts import (
     STORAGE_DATA_SERIAL_NUMBER,
 )
 from .managers.config_manager import ConfigManager
-from .managers.coordinator import MyDolphinPlusCoordinator
+from .managers.coordinator import (
+    MyDolphinPlusConfigEntry,
+    MyDolphinPlusCoordinator,
+)
 from .models.exceptions import LoginError
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,7 +58,9 @@ async def async_setup(_hass, _config):
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: MyDolphinPlusConfigEntry
+) -> bool:
     """Set up a MyDolphin Plus config entry."""
     initialized = False
 
@@ -95,7 +100,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
             coordinator = MyDolphinPlusCoordinator(hass, config_manager)
 
-            hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+            entry.runtime_data = coordinator
 
             if hass.is_running:
                 await coordinator.initialize()
@@ -214,24 +219,14 @@ def _set_suggested_time_units(hass: HomeAssistant, entry: ConfigEntry):
             )
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry):
+async def async_unload_entry(hass: HomeAssistant, entry: MyDolphinPlusConfigEntry):
     """Unload a config entry."""
     _LOGGER.info(f"Unloading {DOMAIN} integration, Entry ID: {entry.entry_id}")
-
-    entry_id = entry.entry_id
-    domain_data = hass.data.get(DOMAIN, {})
-    coordinator: MyDolphinPlusCoordinator | None = domain_data.get(entry_id)
 
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:
-        if coordinator is not None:
-            await coordinator.terminate()
-
-        domain_data.pop(entry_id, None)
-
-        if not domain_data:
-            hass.data.pop(DOMAIN, None)
+        await entry.runtime_data.terminate()
 
     return unload_ok
 

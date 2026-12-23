@@ -38,6 +38,7 @@ If no integration code changed, replace the whole list with: N/A: reason
 - [ ] Entities read state from the coordinator, and make no network calls to report it
 - [ ] Sensors use native properties (`native_value`, `native_unit_of_measurement`)
 - [ ] The web session comes from Home Assistant's helpers (no direct `aiohttp.ClientSession()`)
+- [ ] Runtime state lives in `entry.runtime_data` (no `hass.data`)
 - [ ] User-facing text and errors are translated
 - [ ] Sensitive fields are redacted in diagnostics and never logged
 - [ ] Unique IDs, entity IDs and stored config entry data are unchanged, or the break is described below
