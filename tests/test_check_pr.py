@@ -74,6 +74,8 @@ def test_complete_description_passes(title: str) -> None:
         (OUTPUT, "```\n<!-- from the log\n```\n\n<!-- a comment -->"),
         ("Push updates", "```foo``` is inline code. Push updates"),
         ("Push updates", "<!--\nhidden\n--> Push updates"),
+        ("Push updates", "Ignore `<!--` in code. Push updates"),
+        ("Push updates", "``a ` <!--`` and <!-- hidden --> Push updates"),
     ],
 )
 def test_valid_variations_pass(old: str, new: str) -> None:
