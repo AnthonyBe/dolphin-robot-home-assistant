@@ -62,5 +62,10 @@ with open('$MANIFEST', 'w') as f:
     f.write('\n')
 "
 
+# pyproject.toml has the same version without the "v"
+sed -i.bak "s/^version = \".*\"$/version = \"${NEW_VERSION#v}\"/" pyproject.toml
+rm pyproject.toml.bak
+uv lock --quiet
+
 echo ""
 echo "Bumped version: ${CURRENT} → ${NEW_VERSION}"

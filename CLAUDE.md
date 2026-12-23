@@ -8,7 +8,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Lint**: `scripts/lint` - Format code with ruff and run linting checks
 - **Test**: `scripts/tests` - Run pytest with verbose output
 - **Development**: `scripts/develop` - Start Home Assistant in development mode with debug logging
-- **Version bump**: `scripts/version-bump` - Bump the version in `manifest.json` before a release
+- **All checks**: `uv run python scripts/check.py` - Everything CI requires, with a summary to paste into the pull request
+- **Version bump**: `scripts/version-bump` - Bump the version in `manifest.json` and `pyproject.toml` before a release
+
+## Rules for AI Agents
+
+Follow `CONTRIBUTING.md` for every change. In addition:
+
+- Never push to `main`, merge a pull request or publish a release. The maintainer does those
+- Paste the real output of `scripts/check.py`. Never write or edit results by hand, and say plainly what was not tested
+- Tick a checklist item only if you did it in this change
+- Before asking for a merge, have a new sub-agent review the full diff. Give it the diff and `CONTRIBUTING.md`, not your own reasoning
+- Comment `@coderabbitai review` when you open a pull request and after each round of fixes
+- Check the current Home Assistant developer docs before using a Home Assistant API. Don't rely on memory
 
 ## Repository Architecture
 
@@ -50,12 +62,13 @@ This is a Home Assistant custom integration for Maytronics Dolphin pool cleaners
 
 ### Branches and Releases
 
-- Upstream is `sh00t2kill/dolphin-robot` (remote `upstream`). Work branches from `develop` and PRs go back to `develop`
+- This is a fork of `sebr/dolphin-robot-home-assistant` (remote `upstream`), itself a fork of `sh00t2kill/dolphin-robot`. Work branches from `main` and PRs go back to `main`
+- Keep the `fix/...` branches that have open pull requests on `sebr/dolphin-robot-home-assistant`; deleting one closes its pull request
 - Versions in `manifest.json` look like `v1.0.26` or `v1.0.26b3`; `scripts/version-bump` and the Release workflow expect that form
 
 ### Testing
 
-Tests live in `tests/` and use pytest with `pytest-homeassistant-custom-component`. Only `test_*.py` files run. `tests/api_test.py`, `tests/genereate_aws_token_test.py` and `tests/translation_compare.py` are manual scripts that need live credentials or extra packages; pytest and ruff skip them. `.ruff.toml` also relaxes rules for the test files that came from upstream.
+Tests live in `tests/` and use pytest with `pytest-homeassistant-custom-component`; CI also runs them on the newest Home Assistant with its successor, `pytest-homeassistant`, which `tests/conftest.py` makes available under the old name. Only `test_*.py` files run. `tests/api_test.py`, `tests/genereate_aws_token_test.py` and `tests/translation_compare.py` are manual scripts that need live credentials or extra packages; pytest and ruff skip them. `.ruff.toml` also relaxes rules for the test files that came from upstream.
 
 ### Code Standards
 

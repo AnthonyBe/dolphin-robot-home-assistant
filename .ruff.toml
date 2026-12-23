@@ -29,6 +29,8 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
+# Command line tools: they print, and run fixed commands.
+"scripts/**" = ["D401", "D413", "INP001", "PLW1510", "S603", "T201"]
 # Rules the inherited code breaks today. Remove a rule once the code passes it.
 "custom_components/**" = [
     "ANN001",

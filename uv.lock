@@ -1045,7 +1045,7 @@ wheels = [
 
 [[package]]
 name = "dolphin-robot-home-assistant"
-version = "1.0.26"
+version = "1.2.0"
 source = { virtual = "." }
 dependencies = [
     { name = "aiofiles" },
@@ -1058,6 +1058,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
     { name = "pytest-homeassistant-custom-component" },
     { name = "ruff" },
 ]
@@ -1074,6 +1075,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
     { name = "pytest-homeassistant-custom-component" },
     { name = "ruff", specifier = "==0.15.14" },
 ]
