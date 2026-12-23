@@ -106,3 +106,25 @@ async def test_unloading_cancels_a_waiting_reconnect(
     await coordinator._reconnect()
     assert logins == 1
     assert closed == ["aws", "aws", "api"]
+
+
+async def test_unloading_during_startup_cancels_the_connection(
+    hass: HomeAssistant,
+) -> None:
+    """An entry unloaded before Home Assistant has started never connects."""
+    started = []
+
+    async def initialize() -> None:
+        started.append(True)
+
+    coordinator = MyDolphinPlusCoordinator.__new__(MyDolphinPlusCoordinator)
+    coordinator.hass = hass
+    coordinator.initialize = initialize
+    coordinator._is_terminated = False
+
+    await coordinator.on_home_assistant_start(None)
+    assert started == [True]
+
+    coordinator._is_terminated = True
+    await coordinator.on_home_assistant_start(None)
+    assert started == [True]
