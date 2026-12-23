@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- Home Assistant raises a repair when the robot's power supply has been offline for 24 hours. The robot keeps cleaning on its own schedule while it's offline, so this was easy to miss. The repair clears itself once the robot is back, and counts from when the robot dropped off even if Home Assistant restarts
+- Home Assistant raises a repair when the robot's power supply has been offline for 24 hours. The robot keeps cleaning on its own schedule while it's offline, so this was easy to miss. The repair clears itself once the robot is back. The 24 hours start when Home Assistant first sees the robot offline, and restarting doesn't reset them
 - Reconnecting reuses the same web session instead of opening another one each time, and unloading the integration releases it
-- Unloading or reloading the integration while it waits to reconnect cancels the retry, instead of logging in again in the background. Removing it while Home Assistant starts no longer connects it afterwards
+- Unloading or reloading the integration while it logs in, connects or waits to reconnect no longer leaves a second connection running in the background
+- The integration can be reloaded, disabled or removed while Home Assistant is still starting. This could fail with `Config entry was never loaded!`
 
 ## v1.2.0
 
