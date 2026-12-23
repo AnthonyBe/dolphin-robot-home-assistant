@@ -2,7 +2,6 @@ import logging
 import sys
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -10,7 +9,10 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
 from ..managers.config_manager import ConfigManager
-from ..managers.coordinator import MyDolphinPlusCoordinator
+from ..managers.coordinator import (
+    MyDolphinPlusConfigEntry,
+    MyDolphinPlusCoordinator,
+)
 from .consts import ATTR_ACTIONS, DATA_ROBOT_FAMILY, DOMAIN
 from .entity_descriptions import MyDolphinPlusEntityDescription, get_entity_descriptions
 from .robot_family import RobotFamily
@@ -19,14 +21,14 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def async_setup_entities(
-    hass: HomeAssistant,
-    entry: ConfigEntry,
+    _hass: HomeAssistant,
+    entry: MyDolphinPlusConfigEntry,
     platform: Platform,
     entity_type: type,
     async_add_entities,
 ):
     try:
-        coordinator = hass.data[DOMAIN][entry.entry_id]
+        coordinator = entry.runtime_data
 
         robot_family_str = coordinator.api_data.get(DATA_ROBOT_FAMILY)
         robot_family = RobotFamily.from_string(robot_family_str)

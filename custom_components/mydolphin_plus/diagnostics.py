@@ -11,21 +11,22 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .common.consts import DOMAIN, TO_REDACT
-from .managers.coordinator import MyDolphinPlusCoordinator
+from .common.consts import TO_REDACT
+from .managers.coordinator import (
+    MyDolphinPlusConfigEntry,
+    MyDolphinPlusCoordinator,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: ConfigEntry
+    hass: HomeAssistant, entry: MyDolphinPlusConfigEntry
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
     _LOGGER.debug("Starting diagnostic tool")
 
-    coordinator = hass.data[DOMAIN][entry.entry_id]
-
-    return _async_get_diagnostics(hass, coordinator, entry)
+    return _async_get_diagnostics(hass, entry.runtime_data, entry)
 
 
 @callback

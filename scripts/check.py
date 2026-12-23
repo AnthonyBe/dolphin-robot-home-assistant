@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = "custom_components/mydolphin_plus"
 # Below the 95% that Home Assistant asks for. Raise it as tests are added, and
 # never lower it to make a change pass
-MIN_COVERAGE = 60
+MIN_COVERAGE = 88
 CHECKS = {
     "Ruff lint": ["ruff", "check", "."],
     "Ruff format": ["ruff", "format", "--check", "."],
