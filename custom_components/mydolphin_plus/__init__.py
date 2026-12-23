@@ -41,6 +41,7 @@ from .managers.config_manager import ConfigManager
 from .managers.coordinator import (
     MyDolphinPlusConfigEntry,
     MyDolphinPlusCoordinator,
+    async_delete_offline_issue,
 )
 from .models.exceptions import LoginError
 
@@ -223,10 +224,20 @@ async def async_unload_entry(hass: HomeAssistant, entry: MyDolphinPlusConfigEntr
     """Unload a config entry."""
     _LOGGER.info(f"Unloading {DOMAIN} integration, Entry ID: {entry.entry_id}")
 
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    coordinator = entry.runtime_data
+
+    # The platforms only load once Home Assistant has started, and unloading ones
+    # that never loaded raises an error
+    unload_ok = True
+    if coordinator.has_platforms:
+        unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:
-        await entry.runtime_data.terminate()
+        await coordinator.terminate()
+
+        # A disabled entry can't tell when the robot is back
+        if entry.disabled_by is not None:
+            async_delete_offline_issue(hass, entry.entry_id)
 
     return unload_ok
 
@@ -239,3 +250,5 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry):
     config_manager = ConfigManager(hass, entry)
 
     await config_manager.remove(entry_id)
+
+    async_delete_offline_issue(hass, entry_id)

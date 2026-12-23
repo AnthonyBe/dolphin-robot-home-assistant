@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Lint**: `scripts/lint` - Format code with ruff and run linting checks
 - **Test**: `scripts/tests` - Run pytest with verbose output
 - **Development**: `scripts/develop` - Start Home Assistant in development mode with debug logging
-- **All checks**: `uv run python scripts/check.py` - Everything CI requires, with a summary to paste into the pull request
+- **All checks**: `uv run python scripts/check.py` - The checks that work locally, with a summary to paste into the pull request
 - **Version bump**: `scripts/version-bump` - Bump the version in `manifest.json` and `pyproject.toml` before a release
 
 ## Rules for AI Agents

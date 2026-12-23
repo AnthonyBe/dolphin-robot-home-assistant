@@ -127,6 +127,8 @@ class AWSClient:
 
             self._status = None
 
+            self._is_closed = False
+
             self._local_async_dispatcher_send = None
             self._on_data_update_callback = on_data_update_callback
 
@@ -171,6 +173,12 @@ class AWSClient:
     @property
     def data(self) -> dict:
         return self._data
+
+    async def close(self) -> None:
+        """Disconnect for good, even if a connection is still being made."""
+        self._is_closed = True
+
+        await self.terminate()
 
     async def terminate(self):
         try:
@@ -220,6 +228,10 @@ class AWSClient:
 
             else:
                 client = self._get_client(aws_key, aws_secret, aws_token, ca_content)
+
+            # Closed while the certificate and client were loading
+            if self._is_closed:
+                return
 
             def _on_connect_future_completed(future):
                 future_results = future.result()
@@ -333,6 +345,11 @@ class AWSClient:
 
     def _on_connection_success(self, connection, callback_data):
         if isinstance(callback_data, mqtt.OnConnectionSuccessData):
+            # Closed while connecting, when there was no connection to close yet
+            if self._is_closed:
+                connection.disconnect()
+                return
+
             _LOGGER.debug(f"AWS IoT successfully connected, URL: {AWS_IOT_URL}")
             self._awsiot_client = connection
 

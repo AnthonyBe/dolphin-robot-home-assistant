@@ -14,6 +14,8 @@ concurrency:
 jobs:
   description:
     name: PR description
+    # Dependabot writes its own descriptions
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.0.2
