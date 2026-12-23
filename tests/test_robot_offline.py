@@ -132,3 +132,54 @@ def test_state_written_when_robot_goes_offline() -> None:
     entity._handle_coordinator_update()
 
     assert writes == [True, False]
+
+
+def test_update_before_robot_details_load_logs_no_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """At startup an entity can update before the robot's details arrive."""
+    writes = []
+    coordinator = _coordinator(ONLINE)
+    coordinator.get_data = lambda _: None
+    entity = _entity(coordinator, _description(Platform.VACUUM, DATA_KEY_VACUUM))
+    entity.update_component = lambda _: pytest.fail("no data to show yet")
+    entity.async_write_ha_state = lambda: writes.append(entity.available)
+
+    entity._handle_coordinator_update()
+    entity._handle_coordinator_update()
+
+    assert "Failed to update" not in caplog.text
+    assert writes == [True]
+    assert entity._data == {}
+
+
+def test_offline_before_robot_details_load_is_written() -> None:
+    """Going offline still shows while the robot's details are missing."""
+    writes = []
+    coordinator = _coordinator(ONLINE)
+    coordinator.get_data = lambda _: None
+    entity = _entity(coordinator, _description(Platform.VACUUM, DATA_KEY_VACUUM))
+    entity.async_write_ha_state = lambda: writes.append(entity.available)
+
+    entity._handle_coordinator_update()
+    coordinator._aws_client.data = OFFLINE
+    entity._handle_coordinator_update()
+
+    assert writes == [True, False]
+
+
+def test_state_written_once_robot_details_load() -> None:
+    """The first real data after startup still updates the entity."""
+    data = None
+    updates = []
+    coordinator = _coordinator(ONLINE)
+    coordinator.get_data = lambda _: data
+    entity = _entity(coordinator, _description(Platform.VACUUM, DATA_KEY_VACUUM))
+    entity.update_component = updates.append
+    entity.async_write_ha_state = lambda: None
+
+    entity._handle_coordinator_update()
+    data = {"state": "docked"}
+    entity._handle_coordinator_update()
+
+    assert updates == [{"state": "docked"}]
