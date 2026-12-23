@@ -59,12 +59,11 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
     ):
         super().__init__(coordinator)
 
-        device_info = coordinator.get_device()
-        identifiers = device_info.get("identifiers")
-        serial_number = list(identifiers)[0][1]
+        device_fields = coordinator.get_device_fields()
+        serial_number = list(device_fields["identifiers"])[0][1]
 
         entity_name = coordinator.config_manager.get_entity_name(
-            entity_description, device_info
+            entity_description, device_fields["name"]
         )
 
         slugify_name = slugify(entity_name)
@@ -80,6 +79,8 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
         # the power supply device keeps its entity ID and history
         if entity_description.power_supply:
             device_info = coordinator.get_power_supply_device()
+        else:
+            device_info = coordinator.get_device()
 
         self._attr_device_info = device_info
         self._attr_name = entity_name
@@ -150,6 +151,15 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
 
             # The robot can go offline without any of this entity's data changing
             available = self.available
+
+            # The robot's details have not loaded yet, so there is no state to
+            # show; only a change in availability is worth writing
+            if new_data is None:
+                if self._last_available != available:
+                    self._last_available = available
+                    self.async_write_ha_state()
+
+                return
 
             if self._data != new_data or self._last_available != available:
                 self._last_available = available
