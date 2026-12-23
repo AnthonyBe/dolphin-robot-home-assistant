@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -12,7 +13,7 @@ MODULES = sorted(PACKAGE.rglob("*.py"))
 FORBIDDEN = {
     r"\bClientSession\(": "get the web session from Home Assistant's helpers",
     r"hass\.data\b": "keep runtime state in entry.runtime_data",
-    r"(?<!native_)(?<!suggested_)\bunit_of_measurement\s*=": (
+    r"(?<!native_)(?<!suggested_)\bunit_of_measurement\s*[=(]": (
         "use native_unit_of_measurement"
     ),
 }
@@ -20,12 +21,29 @@ FORBIDDEN = {
 ALLOWED = {"rest_api.py": "get the web session from Home Assistant's helpers"}
 # The clients, and the login flow that hands them Home Assistant's web session
 MAY_USE_NETWORK = {"aws_client.py", "flow_manager.py", "rest_api.py"}
-NETWORK = re.compile(
-    r"^\s*(?:from|import) .*"
-    r"\b(?:aiohttp|aiohttp_client|awscrt|awsiot|httpx|httpx2|httpx_client|requests"
-    r"|socket|urllib|websockets)\b",
-    re.MULTILINE,
-)
+NETWORK = {
+    "aiohttp",
+    "aiohttp_client",
+    "awscrt",
+    "awsiot",
+    "httpx",
+    "httpx2",
+    "httpx_client",
+    "requests",
+    "socket",
+    "urllib",
+    "websockets",
+}
+
+
+def _imported(source: str) -> set[str]:
+    """Return every part of every imported name, however the import is laid out."""
+    names = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            names += [alias.name for alias in node.names]
+            names.append(getattr(node, "module", None) or "")
+    return {part for name in names for part in name.split(".")}
 
 
 @pytest.mark.parametrize("path", MODULES, ids=lambda path: path.name)
@@ -47,4 +65,4 @@ def test_uses_current_patterns(path: Path) -> None:
 )
 def test_only_the_clients_use_the_network(path: Path) -> None:
     """Entities and other modules go through the clients."""
-    assert not NETWORK.search(path.read_text("utf-8"))
+    assert not NETWORK & _imported(path.read_text("utf-8"))
