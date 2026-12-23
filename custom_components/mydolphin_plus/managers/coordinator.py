@@ -241,6 +241,10 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         return config_manager
 
     async def on_home_assistant_start(self, _event_data: Event):
+        # The entry can be removed or disabled while Home Assistant starts
+        if self._is_terminated:
+            return
+
         await self.initialize()
 
     async def terminate(self):
