@@ -33,6 +33,7 @@ Implement a **debounced update mechanism** that:
 1. **Coordinator Update Interval**: 30 seconds (scheduled polling)
 2. **MQTT Debouncer**: 1 second cooldown (batches rapid messages)
 3. **Safety Net**: 5 second maximum delay (prevents indefinite waits)
+4. **Refresh Cooldown**: 1 second between coordinator refreshes, whatever asked for them
 
 ### Update Mechanisms
 
@@ -81,6 +82,12 @@ If messages arrive continuously without stopping:
 - Prevents indefinite delays
 - Ensures UI updates even during message storms
 
+### Refresh Cooldown
+
+The debouncer and the safety net both call `async_request_refresh()`, and so does every command from Home Assistant. The coordinator runs the first call at once, then holds later ones until its cooldown ends.
+
+Home Assistant's default cooldown is 10 seconds. A command refreshed before the robot had reacted, so the robot's report then waited out the 10 seconds. The integration sets the cooldown to 1 second (`REFRESH_COOLDOWN_SECONDS`), so a report shows within about 2 seconds of arriving. A refresh only reads data that has already arrived: the shadow request and the REST update keep their own 30 second and 1 hour intervals.
+
 ---
 
 ## Configuration
@@ -91,6 +98,9 @@ If messages arrive continuously without stopping:
 # Debouncer settings
 cooldown=1.0              # Wait 1s after last MQTT message
 _max_mqtt_delay = 5.0     # Force refresh after 5s maximum
+
+# Refresh cooldown (in consts.py)
+REFRESH_COOLDOWN_SECONDS = 1.0  # Between coordinator refreshes
 
 # Coordinator interval
 update_interval=UPDATE_WS_INTERVAL  # 30 seconds
@@ -251,7 +261,7 @@ graph TD
 ### User Experience
 
 ✅ **Smooth UI** - No flickering from rapid updates
-✅ **Fast response** - Single messages update in ~1 second
+✅ **Fast response** - Single messages update in 1 to 2 seconds
 ✅ **No data loss** - All MQTT updates captured
 ✅ **Reliable** - 30-second scheduled updates as fallback
 ✅ **Efficient** - Minimal resource usage
@@ -430,7 +440,7 @@ The MQTT debouncing feature provides:
 
 - **83% reduction** in coordinator runs (720 → 120 per hour)
 - **Up to 97% reduction** in UI updates during message bursts
-- **1 second delay** for normal updates (responsive)
+- **1 to 2 second delay** for normal updates (responsive)
 - **5 second maximum delay** safety net (prevents indefinite waits)
 - **Zero data loss** (all messages captured)
 - **Smooth UI experience** (no flickering)
