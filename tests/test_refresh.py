@@ -8,7 +8,10 @@ from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 from homeassistant.const import ATTR_ENTITY_ID
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from custom_components.mydolphin_plus.common.consts import DOMAIN
 
 from .cloud import CLEANING
 
@@ -74,4 +77,8 @@ async def test_a_burst_of_reports_refreshes_once(
         await _wait(hass, cloud, 3)
 
     assert refresh.call_count == 1
-    assert hass.states.get("sensor.willy_rssi").state == "-69"
+    # New installs get different entity IDs on different Home Assistant versions
+    signal_sensor = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, "sensor_serial1_willy_rssi"
+    )
+    assert hass.states.get(signal_sensor).state == "-69"
