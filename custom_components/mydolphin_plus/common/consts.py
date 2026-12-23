@@ -149,6 +149,11 @@ RECONNECT_BACKOFF_MAX = timedelta(minutes=15)  # Maximum backoff time
 # How long the AWS connection may stay down, with no retry under way, before
 # the coordinator starts one itself
 AWS_RECONNECT_GRACE = timedelta(minutes=2)
+
+# How long the power supply can be offline before Home Assistant raises a
+# repair. Long enough for power cuts, router restarts and pool maintenance
+ROBOT_OFFLINE_ALERT_AFTER = timedelta(hours=24)
+ISSUE_ROBOT_OFFLINE = "robot_offline"
 RECONNECT_MAX_ATTEMPTS_BEFORE_MAX = (
     4  # Attempts before reaching max (1, 2, 4, 8, 15 min pattern)
 )
@@ -162,6 +167,7 @@ AWS_CREDENTIALS_EXPIRY = "aws_credentials_expiry"
 # Rate limiting for token fetches
 MIN_TOKEN_FETCH_INTERVAL = timedelta(minutes=5)  # Minimum time between token API calls
 STORAGE_DATA_LAST_TOKEN_FETCH = "last-token-fetch"
+STORAGE_DATA_OFFLINE_SINCE = "offline-since"
 STORAGE_DATA_LAST_AWS_CREDENTIALS_FETCH = "last-aws-credentials-fetch"
 
 WS_LAST_UPDATE = "last-update"

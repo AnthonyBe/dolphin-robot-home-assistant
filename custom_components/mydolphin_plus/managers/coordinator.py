@@ -28,10 +28,12 @@ from homeassistant.const import (
 from homeassistant.core import Event, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo, EntityDescription
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
 from ..common.calculated_state import CalculatedState
@@ -115,11 +117,13 @@ from ..common.consts import (
     FILTER_BAG_ICONS,
     FILTER_BAG_STATUS,
     ICON_LED_MODES,
+    ISSUE_ROBOT_OFFLINE,
     LED_MODE_BLINKING,
     LED_MODE_ICON_DEFAULT,
     MANUFACTURER,
     PLATFORMS,
     RECONNECT_BACKOFF_MAX,
+    ROBOT_OFFLINE_ALERT_AFTER,
     SIGNAL_API_STATUS,
     SIGNAL_AWS_CLIENT_STATUS,
     UPDATE_API_INTERVAL,
@@ -170,6 +174,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         self._reauth_in_progress = False
         self._reconnect_pending = False
         self._aws_down_since: float | None = None
+        self._is_terminated = False
 
         # MQTT debouncing
         self._mqtt_debouncer = Debouncer(
@@ -239,7 +244,13 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         await self.initialize()
 
     async def terminate(self):
+        """Close both connections; any retry still waiting gives up."""
+        self._is_terminated = True
+
+        self._delete_offline_issue()
+
         await self._aws_client.terminate()
+        await self._api.terminate()
 
     async def initialize(self):
         self._build_data_mapping()
@@ -575,6 +586,13 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         )
 
         await sleep(backoff_interval.total_seconds())
+
+        # The entry was unloaded during the wait. Logging in now would open a
+        # connection that nothing closes
+        if self._is_terminated:
+            _LOGGER.debug("Integration unloaded, reconnection cancelled")
+            return
+
         await self._api.initialize()
 
     async def _async_update_data(self):
@@ -609,6 +627,8 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
                 self._set_system_status_details()
 
+                await self._check_robot_offline()
+
                 self._update_device_registry()
                 self._link_robot_to_power_supply()
 
@@ -616,6 +636,62 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         except Exception as err:
             raise UpdateFailed(f"Error communicating with API: {err}")
+
+    async def _check_robot_offline(self) -> None:
+        """
+        Raise a repair once the power supply has been offline for a day.
+
+        The robot keeps cleaning on its own schedule while it is offline, so
+        nothing else tells the user that Home Assistant has lost it. The start
+        time is stored, as a restart would otherwise begin the day again.
+        """
+        is_connected = self.aws_data.get(DATA_SECTION_IS_CONNECTED, {}).get(
+            DATA_IS_CONNECTED
+        )
+
+        # Nothing has loaded yet since the restart, so keep what is stored
+        if is_connected is None:
+            return
+
+        offline_since = self.config_manager.offline_since
+
+        if is_connected:
+            if offline_since is not None:
+                await self.config_manager.update_offline_since(None)
+
+            self._delete_offline_issue()
+            return
+
+        now = dt_util.utcnow().timestamp()
+
+        if offline_since is None:
+            await self.config_manager.update_offline_since(now)
+            return
+
+        if now - offline_since < ROBOT_OFFLINE_ALERT_AFTER.total_seconds():
+            return
+
+        since = dt_util.as_local(dt_util.utc_from_timestamp(offline_since))
+
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            self._offline_issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_ROBOT_OFFLINE,
+            translation_placeholders={
+                "name": self.robot_name,
+                "since": since.strftime("%Y-%m-%d %H:%M"),
+            },
+        )
+
+    @property
+    def _offline_issue_id(self) -> str:
+        return f"{ISSUE_ROBOT_OFFLINE}_{self.config_manager.entry_id}"
+
+    def _delete_offline_issue(self) -> None:
+        ir.async_delete_issue(self.hass, DOMAIN, self._offline_issue_id)
 
     def _reconnect_if_stuck(self):
         """

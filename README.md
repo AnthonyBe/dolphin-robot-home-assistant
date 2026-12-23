@@ -253,6 +253,10 @@ Then attach the logs and the integration's diagnostics: **Settings > Devices & S
 - **"Invalid or expired login code"**: codes only last a short time. Start again to get a new one.
 - **"Failed to send login code"**: Maytronics doesn't know the email. Check that you can sign in to the MyDolphin Plus app with it.
 
+### Robot offline
+
+If the power supply loses its connection for 24 hours, a repair appears in **Settings > Repairs** with steps to fix it. The robot may still be cleaning on its own schedule. The repair clears itself once the robot is back online; ignore it if you've put the robot away.
+
 ### Signed out
 
 If Maytronics ends the login, Home Assistant asks you to sign in again with a new code. If it doesn't ask, or you can't finish, remove the integration and add it again.

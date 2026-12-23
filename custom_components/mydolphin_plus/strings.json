@@ -292,5 +292,11 @@
     "robot_offline": {
       "message": "The robot is offline. Check that the power supply is on and connected to Wi-Fi."
     }
+  },
+  "issues": {
+    "robot_offline": {
+      "title": "{name} has been offline since {since}",
+      "description": "Home Assistant has had no contact with {name} since {since}. The robot may still be cleaning on its own schedule, but Home Assistant can't show its state or control it.\n\nTo fix it:\n\n1. Turn the power supply off, wait a minute, then turn it on again.\n2. Check that the power supply is in range of your Wi-Fi.\n3. If it still doesn't connect, set up its Wi-Fi again in the MyDolphin Plus app.\n\nThis repair disappears by itself once the robot is back online. If you have put the robot away, you can ignore it."
+    }
   }
 }

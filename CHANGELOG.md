@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Home Assistant raises a repair when the robot's power supply has been offline for 24 hours. The robot keeps cleaning on its own schedule while it's offline, so this was easy to miss. The repair clears itself once the robot is back, and counts from when the robot dropped off even if Home Assistant restarts
+- Reconnecting reuses the same web session instead of opening another one each time, and unloading the integration releases it
+- Unloading or reloading the integration while it waits to reconnect cancels the retry, instead of logging in again in the background
+
 ## v1.2.0
 
 - Link the robot to its power supply by device ID instead of with `via_device`, which Home Assistant 2026.11 deprecated (it stops working in 2027.8). Removes the `calls device_registry.async_get_or_create with a deprecated via_device parameter` warning at startup
