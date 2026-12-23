@@ -202,7 +202,7 @@ Home Assistant shows configuration and diagnostic entities in their own sections
 
 | Attribute     | Value                 |
 | ------------- | --------------------- |
-| **Entity ID** | `remote.{robot_name}_manual_control`, or `remote.{robot_name}` if added before v1.3.0 |
+| **Entity ID** | `remote.{robot_name}_manual_control`, or `remote.{robot_name}` if added before v1.3.0. Other languages use the translated name |
 | **Platform**  | Remote                |
 | **Features**  | Activity              |
 

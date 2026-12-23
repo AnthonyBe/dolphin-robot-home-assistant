@@ -337,13 +337,16 @@ async def test_remote_turns_off_at_once(
     ]
 
 
+@pytest.mark.parametrize("power_supply", ["on", "programming"])
 async def test_remote_leaves_manual_mode_after_a_reload(
-    hass: HomeAssistant, cloud: Cloud
+    hass: HomeAssistant, cloud: Cloud, power_supply: str
 ) -> None:
     """Manual mode isn't in the shadow, so a reload forgets it; off still works."""
     await cloud.set_up()
     await cloud.report(**CLEANING)
     await _call(hass, "remote.turn_on", _remote(hass), activity="forward")
+
+    await cloud.report(systemState={"pwsState": power_supply})
 
     assert await hass.config_entries.async_reload(cloud.entry.entry_id)
     await cloud.settle()

@@ -182,7 +182,7 @@ target:
   entity_id: remote.{robot_name}_manual_control
 ```
 
-If you added the robot before v1.3.0, the entity ID is still `remote.{robot_name}`.
+Home Assistant builds the entity ID from the name, so it differs in other languages. If you added the robot before v1.3.0, it is still `remote.{robot_name}`.
 
 ## Error Event
 

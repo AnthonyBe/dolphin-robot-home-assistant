@@ -89,7 +89,6 @@ from ..common.consts import (
     DATA_ROBOT_NAME,
     DATA_ROBOT_PRODUCT_DESCRIPTION,
     DATA_ROBOT_PRODUCT_NAME,
-    DATA_SECTION_ACTIVITY,
     DATA_SECTION_CYCLE_INFO,
     DATA_SECTION_DEBUG,
     DATA_SECTION_DYNAMIC,
@@ -132,6 +131,7 @@ from ..common.consts import (
     UPDATE_WS_INTERVAL,
 )
 from ..common.joystick_direction import JoystickDirection
+from ..common.power_supply_state import RUNNING_STATES
 from ..models.system_details import SystemDetails
 from .aws_client import AWSClient
 from .config_manager import ConfigManager
@@ -1240,10 +1240,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         # A running robot may be in manual mode without us knowing, after a restart
         # or a lost command, so tell it to leave whatever the remote shows
-        if (
-            self._system_details.is_active
-            or self.aws_data.get(DATA_SECTION_ACTIVITY) is not None
-        ):
+        if self._system_details.power_unit_state in RUNNING_STATES:
             self._aws_client.exit_joystick_mode()
 
     async def _set_joystick_mode(

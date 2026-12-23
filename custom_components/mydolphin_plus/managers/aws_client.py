@@ -81,7 +81,7 @@ from ..common.consts import (
     WS_LAST_UPDATE,
 )
 from ..common.joystick_direction import JoystickDirection
-from ..common.power_supply_state import PowerSupplyState
+from ..common.power_supply_state import RUNNING_STATES, PowerSupplyState
 from ..common.robot_family import RobotFamily
 from ..common.robot_state import RobotState
 from ..models.topic_data import TopicData
@@ -512,11 +512,9 @@ class AWSClient:
     def _leave_manual_mode_when_stopped(self) -> None:
         """Forget manual mode once the robot stops, as nothing reports leaving it."""
         system_state = self.data.get(DATA_SECTION_SYSTEM_STATE, {})
+        pws_state = system_state.get(DATA_SYSTEM_STATE_PWS_STATE)
 
-        if system_state.get(DATA_SYSTEM_STATE_PWS_STATE) not in (
-            PowerSupplyState.ON,
-            PowerSupplyState.PROGRAMMING,
-        ):
+        if pws_state is not None and pws_state not in RUNNING_STATES:
             self.data[DATA_SECTION_ACTIVITY] = None
 
     def _send_desired_command(self, payload: dict | None):
@@ -655,7 +653,7 @@ class AWSClient:
             }
         }
 
-        self._send_joystick_command(request_data)
+        self._send_dynamic_command(DYNAMIC_DESCRIPTION_JOYSTICK, request_data)
 
     def exit_joystick_mode(self):
         request_data = {
@@ -664,14 +662,7 @@ class AWSClient:
             }
         }
 
-        self._send_joystick_command(request_data)
-
-    def _send_joystick_command(self, request_data: dict) -> None:
         self._send_dynamic_command(DYNAMIC_DESCRIPTION_JOYSTICK, request_data)
-
-        # Note it now, so turning off straight after turning on isn't ignored
-        if self._status == ConnectivityStatus.CONNECTED:
-            self._on_pws_request_message(request_data)
 
     def _read_temperature_and_in_water_details(self):
         motor_unit_serial = self._config_manager.motor_unit_serial

@@ -8,3 +8,7 @@ class PowerSupplyState(StrEnum):
     HOLD_WEEKLY = "holdWeekly"
     PROGRAMMING = "programming"
     ERROR = "error"
+
+
+# States in which the power supply runs the robot
+RUNNING_STATES = (PowerSupplyState.ON, PowerSupplyState.PROGRAMMING)

@@ -221,9 +221,9 @@ sequenceDiagram
 
     Note over User,Broker: remote.turn_off (exit joystick)
     User->>Coord: _exit_joystick_mode()
-    Coord->>Coord: Check is_active or in manual mode
+    Coord->>Coord: Check power supply is on or programming
 
-    alt Robot is active or in manual mode
+    alt Robot is running
         Coord->>AWS: exit_joystick_mode()
         AWS->>AWS: _send_dynamic_command("joystick", exit payload)
         AWS->>Broker: Maytronics/{mus}/main
