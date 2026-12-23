@@ -1,0 +1,378 @@
+"""Tests for every entity, from the robot's reports to the commands it is sent."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import async_capture_events
+
+from .cloud import CLEANING, SERIAL
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+    from .cloud import Cloud
+
+DOCKED_STATES = {
+    "binary_sensor.willy_aws_broker": "on",
+    "binary_sensor.willy_power_supply_connection": "on",
+    "button.willy_reset_filter_indicator": "unknown",
+    "light.willy_led": "on",
+    "number.willy_cycle_time": "120",
+    "number.willy_led_intensity": "80",
+    "remote.willy": "unknown",
+    "select.willy_led_mode": "1",
+    "sensor.willy_clean_mode": "ultra",
+    "sensor.willy_cycle_count": "43",
+    "sensor.willy_cycle_time_left": "0.0",
+    "sensor.willy_filter_status": "empty",
+    "sensor.willy_network_name": "Pool",
+    "sensor.willy_power_supply_error": "0",
+    "sensor.willy_power_supply_status": "holdweekly",
+    "sensor.willy_robot_error": "0",
+    "sensor.willy_robot_status": "notconnected",
+    "sensor.willy_robot_type": "Q7",
+    "sensor.willy_rssi": "-42",
+    "sensor.willy_status": "holdweekly",
+    "vacuum.willy": "docked",
+}
+STAY_AVAILABLE = {
+    "binary_sensor.willy_aws_broker",
+    "binary_sensor.willy_power_supply_connection",
+}
+
+
+async def _call(hass: HomeAssistant, action: str, entity_id: str, **data: Any) -> None:
+    domain, service = action.split(".")
+    await hass.services.async_call(
+        domain, service, {ATTR_ENTITY_ID: entity_id, **data}, blocking=True
+    )
+
+
+async def test_docked_robot(hass: HomeAssistant, cloud: Cloud) -> None:
+    """Setting up creates every entity with the robot's state."""
+    await cloud.set_up()
+
+    states = {state.entity_id: state.state for state in hass.states.async_all()}
+    assert states == DOCKED_STATES
+
+
+async def test_unique_ids(hass: HomeAssistant, cloud: Cloud) -> None:
+    """
+    Unique IDs never change.
+
+    Changing one loses the entity's history and breaks the user's automations.
+    """
+    await cloud.set_up()
+
+    entries = er.async_entries_for_config_entry(
+        er.async_get(hass), cloud.entry.entry_id
+    )
+    assert {entry.entity_id: entry.unique_id for entry in entries} == {
+        entity_id: entity_id.replace(".willy", ".serial1_willy").replace(".", "_")
+        for entity_id in DOCKED_STATES
+    }
+
+
+async def test_robot_links_to_its_power_supply(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """Both devices exist after setup, with their own details."""
+    await cloud.set_up()
+
+    devices = {
+        next(iter(device.identifiers))[1]: device
+        for device in dr.async_entries_for_config_entry(
+            dr.async_get(hass), cloud.entry.entry_id
+        )
+    }
+    robot = devices[SERIAL]
+    power_supply = devices[f"{SERIAL}_power_supply"]
+
+    assert robot.via_device_id == power_supply.id
+    assert robot.model == "DOLPHIN AQUAWIZE AW6"
+    assert robot.sw_version == "6.05"
+    assert power_supply.sw_version == "10.2011"
+
+
+async def test_cleaning_robot(hass: HomeAssistant, cloud: Cloud) -> None:
+    """A clean in progress shows in the vacuum, status and time left."""
+    await cloud.set_up()
+
+    started = int(cloud.freezer().timestamp()) - 1800
+    await cloud.report(
+        **CLEANING,
+        cycleInfo={
+            "cleaningMode": {"mode": "all", "cycleTime": 120},
+            "cycleStartTimeUTC": started,
+        },
+    )
+
+    vacuum = hass.states.get("vacuum.willy")
+    assert vacuum.state == "cleaning"
+    assert vacuum.attributes["fan_speed"] == "all"
+    assert vacuum.attributes["fan_speed_list"] == [
+        "all",
+        "floor",
+        "short",
+        "ultra",
+        "water",
+        "pickup",
+    ]
+    assert hass.states.get("sensor.willy_status").state == "cleaning"
+    assert hass.states.get("sensor.willy_robot_status").state == "scanning"
+    left = float(hass.states.get("sensor.willy_cycle_time_left").state)
+    assert left == pytest.approx(1.5, abs=0.02)
+
+
+@pytest.mark.parametrize(
+    ("system_state", "mode", "expected"),
+    [
+        ({"pwsState": "on", "robotState": "scanning"}, "pickup", "returning"),
+        ({"pwsState": "on", "robotState": "fault"}, "all", "error"),
+        ({"pwsState": "error", "robotState": "notConnected"}, "all", "error"),
+        ({"pwsState": "off", "robotState": "finished"}, "all", "docked"),
+    ],
+)
+async def test_vacuum_activity(
+    hass: HomeAssistant, cloud: Cloud, system_state: dict, mode: str, expected: str
+) -> None:
+    """The vacuum's activity comes from the robot, power supply and mode."""
+    await cloud.set_up()
+    await cloud.report(
+        systemState=system_state,
+        cycleInfo={"cleaningMode": {"mode": mode, "cycleTime": 5}},
+    )
+
+    assert hass.states.get("vacuum.willy").state == expected
+
+
+async def test_offline_robot(hass: HomeAssistant, cloud: Cloud) -> None:
+    """Only the two connection sensors mean anything while it is offline."""
+    await cloud.set_up()
+    await cloud.report(isConnected={"connected": False})
+
+    unavailable = {
+        state.entity_id
+        for state in hass.states.async_all()
+        if state.state == STATE_UNAVAILABLE
+    }
+    assert unavailable == set(DOCKED_STATES) - STAY_AVAILABLE
+    connection = hass.states.get("binary_sensor.willy_power_supply_connection")
+    assert connection.state == "off"
+
+    entity = hass.data["entity_components"]["vacuum"].get_entity("vacuum.willy")
+    with pytest.raises(HomeAssistantError) as error:
+        await entity.async_start()
+    assert error.value.translation_key == "robot_offline"
+    assert cloud.robot.commands == []
+
+    await cloud.report(isConnected={"connected": True})
+    assert hass.states.get("vacuum.willy").state == "docked"
+
+
+@pytest.mark.parametrize(
+    ("action", "entity_id", "data", "command"),
+    [
+        ("vacuum.start", "vacuum.willy", {}, {"cleaningMode": {"mode": "ultra"}}),
+        (
+            "vacuum.return_to_base",
+            "vacuum.willy",
+            {},
+            {"cleaningMode": {"mode": "pickup"}},
+        ),
+        (
+            "vacuum.set_fan_speed",
+            "vacuum.willy",
+            {"fan_speed": "floor"},
+            {"cleaningMode": {"mode": "floor"}},
+        ),
+        (
+            "light.turn_off",
+            "light.willy_led",
+            {},
+            {"led": {"ledEnable": False, "ledIntensity": 80, "ledMode": 1}},
+        ),
+        (
+            "light.turn_on",
+            "light.willy_led",
+            {},
+            {"led": {"ledEnable": True, "ledIntensity": 80, "ledMode": 1}},
+        ),
+        (
+            "number.set_value",
+            "number.willy_led_intensity",
+            {"value": 40},
+            {"led": {"ledEnable": True, "ledIntensity": 40, "ledMode": 1}},
+        ),
+        (
+            "select.select_option",
+            "select.willy_led_mode",
+            {"option": "3"},
+            {"led": {"ledEnable": True, "ledIntensity": 80, "ledMode": 3}},
+        ),
+        (
+            "button.press",
+            "button.willy_reset_filter_indicator",
+            {},
+            {"filterBagIndication": {"resetFbi": True}},
+        ),
+    ],
+)
+async def test_commands(  # noqa: PLR0913
+    hass: HomeAssistant,
+    cloud: Cloud,
+    action: str,
+    entity_id: str,
+    data: dict,
+    command: dict,
+) -> None:
+    """Each action sends the robot exactly one command."""
+    await cloud.set_up()
+
+    await _call(hass, action, entity_id, **data)
+
+    assert cloud.robot.commands == [command]
+
+
+async def test_unchanged_fan_speed_sends_nothing(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """Choosing the current mode would start a clean for no reason."""
+    await cloud.set_up()
+
+    await _call(hass, "vacuum.set_fan_speed", "vacuum.willy", fan_speed="ultra")
+
+    assert cloud.robot.commands == []
+
+
+async def test_pause(hass: HomeAssistant, cloud: Cloud) -> None:
+    """Pausing turns a cleaning robot off, and leaves a docked one alone."""
+    await cloud.set_up()
+
+    await _call(hass, "vacuum.pause", "vacuum.willy")
+    assert cloud.robot.commands == []
+
+    await cloud.report(**CLEANING)
+    await _call(hass, "vacuum.pause", "vacuum.willy")
+    assert cloud.robot.commands == [{"systemState": {"pwsState": "off"}}]
+
+
+async def test_cycle_time(hass: HomeAssistant, cloud: Cloud) -> None:
+    """The cycle time can only change during a clean."""
+    await cloud.set_up()
+
+    with pytest.raises(ServiceValidationError) as error:
+        await _call(hass, "number.set_value", "number.willy_cycle_time", value=90)
+    assert error.value.translation_key == "cycle_time_needs_cleaning"
+    assert cloud.robot.commands == []
+
+    await cloud.report(**CLEANING)
+    await _call(hass, "number.set_value", "number.willy_cycle_time", value=90)
+    assert cloud.robot.commands == [{"cycleInfo": {"cycleTime": 90}}]
+
+
+async def test_remote_drives_a_cleaning_robot(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """Each direction goes to the robot, and turning off leaves manual mode."""
+    await cloud.set_up()
+    await cloud.report(**CLEANING)
+
+    await _call(hass, "remote.turn_on", "remote.willy", activity="forward")
+    await _call(hass, "remote.send_command", "remote.willy", command=["left", "stop"])
+    await _call(hass, "remote.turn_on", "remote.willy")
+
+    sent = [command["content"] for command in cloud.robot.commands]
+    assert sent == [
+        {"speed": 100, "direction": "forward"},
+        {"speed": 100, "direction": "left"},
+        {"speed": 0, "direction": "stop"},
+        {"speed": 0, "direction": "stop"},
+    ]
+    assert all(
+        (command["type"], command["description"]) == ("pwsRequest", "joystick")
+        for command in cloud.robot.commands
+    )
+
+    cloud.robot.commands.clear()
+    cloud.robot.report_dynamic(
+        {"type": "pwsRequest", "direction": "forward", "content": {}}
+    )
+    await cloud.settle()
+    assert hass.states.get("remote.willy").attributes["activity"] == "forward"
+
+    await _call(hass, "remote.turn_off", "remote.willy")
+    assert [command["content"] for command in cloud.robot.commands] == [
+        {"rcMode": "exit"}
+    ]
+
+
+async def test_remote_ignores_a_docked_robot(hass: HomeAssistant, cloud: Cloud) -> None:
+    """A robot that isn't running can't be driven."""
+    await cloud.set_up()
+
+    await _call(hass, "remote.turn_on", "remote.willy", activity="forward")
+    await _call(hass, "remote.turn_off", "remote.willy")
+
+    assert cloud.robot.commands == []
+
+
+async def test_error_fires_an_event(hass: HomeAssistant, cloud: Cloud) -> None:
+    """An error from this clean shows its code and fires an event."""
+    await cloud.set_up()
+    events = async_capture_events(hass, "mydolphin_plus_error")
+
+    # The docked robot's stored error is from an earlier clean
+    assert hass.states.get("sensor.willy_robot_error").state == "0"
+    assert events == []
+
+    await cloud.report(robotError={"errorCode": 7, "turnOnCount": 43})
+
+    state = hass.states.get("sensor.willy_robot_error")
+    assert state.state == "7"
+    assert state.attributes["icon"] == "mdi:robot-vacuum-variant-alert"
+    assert len(events) == 1
+    assert events[0].data["state"] == 7
+    assert events[0].data["Robot Name"] == "Willy"
+    assert events[0].data["instructions"]
+
+
+@pytest.mark.parametrize(
+    ("level", "expected", "icon"),
+    [
+        (25, "partially_full", "mdi:gauge-low"),
+        (74, "getting_full", "mdi:gauge"),
+        (100, "full", "mdi:gauge-full"),
+        (102, "not_available", "mdi:robot-confused-outline"),
+    ],
+)
+async def test_filter_status(
+    hass: HomeAssistant, cloud: Cloud, level: int, expected: str, icon: str
+) -> None:
+    """The filter's level shows as a name and an icon."""
+    await cloud.set_up()
+    await cloud.report(filterBagIndication={"state": level})
+
+    state = hass.states.get("sensor.willy_filter_status")
+    assert (state.state, state.attributes["icon"]) == (expected, icon)
+
+
+async def test_m700_has_a_temperature(hass: HomeAssistant, cloud: Cloud) -> None:
+    """Only M700 robots measure the water, and are asked for it."""
+    cloud.answer(family="M700")
+    await cloud.set_up()
+
+    assert cloud.robot.commands[0]["description"] == "temperature"
+
+    cloud.robot.report_dynamic(
+        {"type": "iotResponse", "content": {"temperature": 2650}}
+    )
+    await cloud.settle()
+
+    assert float(hass.states.get("sensor.willy_temperature").state) == 26.5
