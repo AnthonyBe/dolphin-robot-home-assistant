@@ -1,6 +1,6 @@
 [project]
 name = "dolphin-robot-home-assistant"
-version = "1.0.26"
+version = "1.2.0"
 description = "Home Assistant custom integration for Maytronics Dolphin pool cleaners (MyDolphin Plus)"
 readme = "README.md"
 requires-python = ">=3.13.2"
@@ -15,6 +15,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest-asyncio",
+    "pytest-cov",
     "pytest-homeassistant-custom-component",
     "ruff==0.15.14",
 ]

@@ -19,16 +19,41 @@ The project uses [uv](https://docs.astral.sh/uv/) for Python 3.13 and its depend
 | `scripts/develop` | Starts Home Assistant on port 8123 with the integration loaded and debug logging on |
 | `scripts/lint` | Formats and lints with ruff, fixing what it can |
 | `scripts/tests` | Runs the pytest suite |
-| `scripts/version-bump` | Bumps the version in `manifest.json` |
+| `uv run python scripts/check.py` | Runs the checks that work locally and prints a summary for the pull request |
+| `scripts/version-bump` | Bumps the version in `manifest.json` and `pyproject.toml` |
 
-Run `scripts/lint` and `scripts/tests` before opening a pull request; CI runs both, plus hassfest and HACS validation.
+Run `scripts/lint`, then `uv run python scripts/check.py`, before opening a pull request. Everything must say `PASS`. CI also runs hassfest, HACS validation, the pull request description check and the tests on the newest Home Assistant.
 
 `.ruff.toml` turns on every ruff rule, then lists the ones the existing code still breaks. New code should pass them anyway. When you clean up a rule across the code, remove it from that list.
 
+## The standard for each change
+
+1. **Branch** from `main`: `fix/...`, `feat/...`, `docs/...`, `ci/...`.
+2. **Change one thing.** Unrelated fixes get their own pull request.
+3. **Test it.** A fix needs a test that fails without it.
+4. **Update `CHANGELOG.md`** under `## Unreleased`, written for users.
+5. **Run the checks** and paste their real output into the pull request.
+6. **Complete every section** of the pull request template. The title is `type: summary`, for example `fix: keep the login after an outage`.
+7. **Get two reviews.** First, a new sub-agent that did not write the change (or another person). Then comment `@coderabbitai review`, and again after each round of fixes. Fix or answer every finding.
+8. **Merge** with a merge commit once all checks pass. That keeps the history in step with the repository this one is forked from.
+
+| Standard | Enforced by |
+|---|---|
+| Lint and formatting | `scripts/check.py`: ruff |
+| Tests pass, and coverage doesn't drop below the minimum | `scripts/check.py`: pytest |
+| No warnings from our code, and no deprecated or blocking use reported by Home Assistant | `pytest.ini`, `tests/conftest.py`, `tests/test_deprecations.py` |
+| Same version in the manifest, `pyproject.toml` and changelog | `scripts/check.py` |
+| Works on the oldest supported and newest Home Assistant, betas included | CI: both test jobs, on every pull request and weekly |
+| Valid manifest, translations and store metadata | CI: hassfest and HACS validation |
+| Complete pull request title and description | CI: `scripts/check_pr.py` |
+| Everything CI can't prove | The template's checklists, and both reviews |
+
+If a machine can check something, add it to a script or test as well as the checklist. Raise the coverage minimum in `scripts/check.py` as tests are added; never lower it, or skip a test, to make a check pass.
+
+Don't change unique IDs, entity IDs, stored config entry data or the minimum Home Assistant version without agreeing it first.
+
 ## Pull request guidelines
 
-- Branch new development work from `develop` and open pull requests back into `develop`.
-- Use `develop` for pre-release changes before they are promoted to a stable release.
 - Explain the user-visible change and why it is needed.
 - Include test details, even when the test is manual.
 - Keep secrets, tokens, account emails, and robot identifiers out of issues, logs, and pull requests.
@@ -36,9 +61,9 @@ Run `scripts/lint` and `scripts/tests` before opening a pull request; CI runs bo
 
 ## Creating a release
 
-1. Run `scripts/version-bump` on `develop` and pick the bump. Versions look like `v1.0.26` for stable releases and `v1.0.26b3` for betas.
-2. Commit and push the `manifest.json` change.
-3. Run the **Release** workflow from the Actions tab, or `gh workflow run release.yml --ref <branch>`.
+1. Run `scripts/version-bump` on a new branch and pick the bump. Versions look like `v1.0.26` for stable releases and `v1.0.26b3` for betas.
+2. Rename `## Unreleased` in `CHANGELOG.md` to the new version, open a `release: vX.Y.Z` pull request and merge it.
+3. Run the **Release** workflow on `main`, not the release branch, from the Actions tab, or `gh workflow run release.yml --ref main`.
 
 The workflow reads the version from `manifest.json`, fails if that tag exists, tags the commit, builds `mydolphin_plus.zip`, and publishes a GitHub release with generated notes. Versions ending in `aN`, `bN` or `rcN` are marked as prereleases.
 

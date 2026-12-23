@@ -6,9 +6,12 @@ on:
       - "main"
       - "develop"
   pull_request:
-    branches:
-      - "main"
-      - "develop"
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -28,5 +31,35 @@ jobs:
       - name: "Install dependencies"
         run: uv sync
 
+      # The same command contributors run; see CONTRIBUTING.md
+      - name: "Run checks"
+        run: uv run python scripts/check.py
+
+  test-latest:
+    # The job above pins the oldest supported Home Assistant. This one is the
+    # early warning for the newest, betas included.
+    name: "Test (newest Home Assistant, incl. beta)"
+    runs-on: "ubuntu-latest"
+
+    steps:
+      - name: "Checkout the repository"
+        uses: "actions/checkout@v6.0.2"
+
+      - name: "Install Python"
+        uses: "actions/setup-python@v6"
+        with:
+          python-version: "3.14"
+
+      # pytest-homeassistant pins the matching Home Assistant. The second pass
+      # applies that release's own package constraints, as Core's CI does.
+      - name: "Install dependencies"
+        run: |
+          pip install --pre --upgrade pytest-homeassistant aiofiles awsiotsdk colorlog
+          pip install --pre pytest-homeassistant -c "$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).with_name("package_constraints.txt"))')"
+
+      - name: "Show the Home Assistant version"
+        run: python -c "import homeassistant.const as c; print('Home Assistant', c.__version__)"
+
+      # The respx plugin imports httpx before Home Assistant can alias it
       - name: "Run tests"
-        run: uv run pytest tests/ -v --tb=short
+        run: python -m pytest -p no:respx
