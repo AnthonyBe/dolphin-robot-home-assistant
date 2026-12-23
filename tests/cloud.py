@@ -110,6 +110,8 @@ class FakeConnection:
             self.report(self.shadow, topic="get")
         elif topic == DYNAMIC_TOPIC:
             self.commands.append(data)
+            # The integration subscribes to this topic, so it gets its own commands
+            self.report_dynamic(data)
         else:
             self.commands.append(data["state"]["desired"])
 

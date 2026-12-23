@@ -92,6 +92,11 @@
         "name": "Durée du cycle"
       }
     },
+    "remote": {
+      "manual_control": {
+        "name": "Contrôle manuel"
+      }
+    },
     "select": {
       "led_mode": {
         "name": "Mode LED",
@@ -291,6 +296,9 @@
     },
     "robot_offline": {
       "message": "Le robot est hors ligne. Vérifiez que le bloc d'alimentation est allumé et connecté au Wi-Fi."
+    },
+    "manual_control_needs_running": {
+      "message": "Le contrôle manuel ne fonctionne que lorsque le robot est en marche. Démarrez-le d'abord avec l'entité aspirateur."
     }
   },
   "issues": {

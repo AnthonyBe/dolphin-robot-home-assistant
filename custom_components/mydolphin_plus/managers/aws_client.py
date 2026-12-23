@@ -81,7 +81,7 @@ from ..common.consts import (
     WS_LAST_UPDATE,
 )
 from ..common.joystick_direction import JoystickDirection
-from ..common.power_supply_state import PowerSupplyState
+from ..common.power_supply_state import RUNNING_STATES, PowerSupplyState
 from ..common.robot_family import RobotFamily
 from ..common.robot_state import RobotState
 from ..models.topic_data import TopicData
@@ -456,6 +456,8 @@ class AWSClient:
                         else:
                             self.data[category] = category_data
 
+                self._leave_manual_mode_when_stopped()
+
                 # Trigger callback for real-time updates
                 self._on_data_update_callback()
 
@@ -495,13 +497,24 @@ class AWSClient:
         self._on_data_update_callback()
 
     def _on_pws_request_message(self, message: dict):
-        direction = message.get(DYNAMIC_CONTENT_DIRECTION)
-        remote_control_mode = message.get(DYNAMIC_CONTENT_REMOTE_CONTROL_MODE)
+        # Commands, including our own coming back on this topic, nest these in the
+        # content
+        details = {**message, **(message.get(DYNAMIC_CONTENT) or {})}
+        direction = details.get(DYNAMIC_CONTENT_DIRECTION)
+        remote_control_mode = details.get(DYNAMIC_CONTENT_REMOTE_CONTROL_MODE)
 
         if direction is not None:
             self.data[DATA_SECTION_ACTIVITY] = direction
 
         if remote_control_mode == ATTR_REMOTE_CONTROL_MODE_EXIT:
+            self.data[DATA_SECTION_ACTIVITY] = None
+
+    def _leave_manual_mode_when_stopped(self) -> None:
+        """Forget manual mode once the robot stops, as nothing reports leaving it."""
+        system_state = self.data.get(DATA_SECTION_SYSTEM_STATE, {})
+        pws_state = system_state.get(DATA_SYSTEM_STATE_PWS_STATE)
+
+        if pws_state is not None and pws_state not in RUNNING_STATES:
             self.data[DATA_SECTION_ACTIVITY] = None
 
     def _send_desired_command(self, payload: dict | None):

@@ -1,9 +1,13 @@
 import logging
 from collections.abc import Iterable
 
-from homeassistant.components.remote import SERVICE_SEND_COMMAND, RemoteEntity
+from homeassistant.components.remote import (
+    ATTR_ACTIVITY,
+    SERVICE_SEND_COMMAND,
+    RemoteEntity,
+)
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import SERVICE_TURN_OFF, Platform
+from homeassistant.const import CONF_NAME, SERVICE_TURN_OFF, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
@@ -47,6 +51,14 @@ class MyDolphinPlusRemoteEntity(MyDolphinPlusBaseEntity, RemoteEntity):
     ):
         super().__init__(entity_description, coordinator)
 
+        # The unique ID comes from the description's name, which is empty, so name
+        # the entity here to keep its ID, settings and history
+        name = coordinator.config_manager.get_translation(
+            Platform.REMOTE, entity_description.translation_key, CONF_NAME
+        )
+        if name:
+            self._attr_name = f"{self._attr_name} {name}"
+
         self._attr_activity_list = entity_description.activity_list
         self._attr_supported_features = entity_description.features
 
@@ -73,8 +85,10 @@ class MyDolphinPlusRemoteEntity(MyDolphinPlusBaseEntity, RemoteEntity):
             attributes = data.get(ATTR_ATTRIBUTES)
 
             self._attr_is_on = is_on
+            self._attr_current_activity = attributes.get(ATTR_ACTIVITY)
             self._attr_extra_state_attributes = attributes
 
         else:
             self._attr_is_on = None
+            self._attr_current_activity = None
             self._attr_extra_state_attributes = {}

@@ -216,18 +216,20 @@ sequenceDiagram
         AWS->>Broker: Maytronics/{mus}/main
         Note right of Broker: {"type": "pwsRequest",<br/>"description": "joystick",<br/>"content": {"speed": N,<br/>"direction": "forward"}}
     else Robot not in valid state
-        Coord->>Coord: Log error, reject command
+        Coord->>User: Raise ServiceValidationError, send nothing
     end
 
     Note over User,Broker: remote.turn_off (exit joystick)
     User->>Coord: _exit_joystick_mode()
-    Coord->>Coord: Check is_manual_mode
+    Coord->>Coord: Check power supply is on or programming
 
-    alt In manual mode
+    alt Robot is running
         Coord->>AWS: exit_joystick_mode()
         AWS->>AWS: _send_dynamic_command("joystick", exit payload)
         AWS->>Broker: Maytronics/{mus}/main
         Note right of Broker: {"type": "pwsRequest",<br/>"description": "joystick",<br/>"content": {"rcMode": "exit"}}
+    else Robot is not running
+        Coord->>Coord: Already off, send nothing
     end
 ```
 
