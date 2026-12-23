@@ -456,6 +456,8 @@ class AWSClient:
                         else:
                             self.data[category] = category_data
 
+                self._leave_manual_mode_when_stopped()
+
                 # Trigger callback for real-time updates
                 self._on_data_update_callback()
 
@@ -495,13 +497,26 @@ class AWSClient:
         self._on_data_update_callback()
 
     def _on_pws_request_message(self, message: dict):
-        direction = message.get(DYNAMIC_CONTENT_DIRECTION)
-        remote_control_mode = message.get(DYNAMIC_CONTENT_REMOTE_CONTROL_MODE)
+        # Commands, including our own coming back on this topic, nest these in the
+        # content
+        details = {**message, **(message.get(DYNAMIC_CONTENT) or {})}
+        direction = details.get(DYNAMIC_CONTENT_DIRECTION)
+        remote_control_mode = details.get(DYNAMIC_CONTENT_REMOTE_CONTROL_MODE)
 
         if direction is not None:
             self.data[DATA_SECTION_ACTIVITY] = direction
 
         if remote_control_mode == ATTR_REMOTE_CONTROL_MODE_EXIT:
+            self.data[DATA_SECTION_ACTIVITY] = None
+
+    def _leave_manual_mode_when_stopped(self) -> None:
+        """Forget manual mode once the robot stops, as nothing reports leaving it."""
+        system_state = self.data.get(DATA_SECTION_SYSTEM_STATE, {})
+
+        if system_state.get(DATA_SYSTEM_STATE_PWS_STATE) not in (
+            PowerSupplyState.ON,
+            PowerSupplyState.PROGRAMMING,
+        ):
             self.data[DATA_SECTION_ACTIVITY] = None
 
     def _send_desired_command(self, payload: dict | None):
@@ -640,7 +655,7 @@ class AWSClient:
             }
         }
 
-        self._send_dynamic_command(DYNAMIC_DESCRIPTION_JOYSTICK, request_data)
+        self._send_joystick_command(request_data)
 
     def exit_joystick_mode(self):
         request_data = {
@@ -649,7 +664,14 @@ class AWSClient:
             }
         }
 
+        self._send_joystick_command(request_data)
+
+    def _send_joystick_command(self, request_data: dict) -> None:
         self._send_dynamic_command(DYNAMIC_DESCRIPTION_JOYSTICK, request_data)
+
+        # Note it now, so turning off straight after turning on isn't ignored
+        if self._status == ConnectivityStatus.CONNECTED:
+            self._on_pws_request_message(request_data)
 
     def _read_temperature_and_in_water_details(self):
         motor_unit_serial = self._config_manager.motor_unit_serial

@@ -63,6 +63,11 @@
         "name": "Cycle Time"
       }
     },
+    "remote": {
+      "manual_control": {
+        "name": "Manual Control"
+      }
+    },
     "select": {
       "led_mode": {
         "name": "LED Mode",
@@ -291,6 +296,9 @@
     },
     "robot_offline": {
       "message": "The robot is offline. Check that the power supply is on and connected to Wi-Fi."
+    },
+    "manual_control_needs_running": {
+      "message": "Manual control only works while the robot is running. Start it with the vacuum first."
     }
   },
   "issues": {

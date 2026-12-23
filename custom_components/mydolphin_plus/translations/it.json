@@ -63,6 +63,11 @@
         "name": "Tempo di ciclo"
       }
     },
+    "remote": {
+      "manual_control": {
+        "name": "Controllo manuale"
+      }
+    },
     "select": {
       "led_mode": {
         "name": "Modalit\u00e0 LED",
@@ -291,6 +296,9 @@
     },
     "robot_offline": {
       "message": "Il robot è offline. Verifica che l'alimentatore sia acceso e connesso al Wi-Fi."
+    },
+    "manual_control_needs_running": {
+      "message": "Il controllo manuale funziona solo mentre il robot è in funzione. Avvialo prima con l'entità aspirapolvere."
     }
   },
   "issues": {

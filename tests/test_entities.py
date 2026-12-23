@@ -11,6 +11,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_capture_events
 
+from custom_components.mydolphin_plus.common.consts import DOMAIN
+
 from .cloud import CLEANING, SERIAL
 
 if TYPE_CHECKING:
@@ -27,7 +29,7 @@ DOCKED_STATES = {
     "light_serial1_willy_led": "on",
     "number_serial1_willy_cycle_time": "120",
     "number_serial1_willy_led_intensity": "80",
-    "remote_serial1_willy": "unknown",
+    "remote_serial1_willy": "off",
     "select_serial1_willy_led_mode": "1",
     "sensor_serial1_willy_clean_mode": "ultra",
     "sensor_serial1_willy_cycle_count": "43",
@@ -57,6 +59,13 @@ def _states(hass: HomeAssistant, cloud: Cloud) -> dict[str, str]:
     return {
         entry.unique_id: hass.states.get(entry.entity_id).state for entry in entries
     }
+
+
+def _remote(hass: HomeAssistant) -> str:
+    """Return the remote's entity ID, which new installs take from its name."""
+    return er.async_get(hass).async_get_entity_id(
+        "remote", DOMAIN, "remote_serial1_willy"
+    )
 
 
 async def _call(hass: HomeAssistant, action: str, entity_id: str, **data: Any) -> None:
@@ -274,47 +283,135 @@ async def test_cycle_time(hass: HomeAssistant, cloud: Cloud) -> None:
 async def test_remote_drives_a_cleaning_robot(
     hass: HomeAssistant, cloud: Cloud
 ) -> None:
-    """Each direction goes to the robot, and turning off leaves manual mode."""
+    """Each direction goes to the robot, and the remote follows manual mode."""
     await cloud.set_up()
     await cloud.report(**CLEANING)
+    remote = _remote(hass)
+    assert hass.states.get(remote).state == "off"
 
-    await _call(hass, "remote.turn_on", "remote.willy", activity="forward")
-    await _call(hass, "remote.send_command", "remote.willy", command=["left", "stop"])
-    await _call(hass, "remote.turn_on", "remote.willy")
+    await _call(hass, "remote.turn_on", remote)
+    await cloud.settle()
+    assert hass.states.get(remote).state == "on"
+    assert hass.states.get(remote).attributes["current_activity"] == "stop"
 
-    sent = [command["content"] for command in cloud.robot.commands]
-    assert sent == [
-        {"speed": 100, "direction": "forward"},
+    await _call(hass, "remote.send_command", remote, command=["left", "stop"])
+    await _call(hass, "remote.turn_on", remote, activity="forward")
+    await cloud.settle()
+    state = hass.states.get(remote)
+    assert state.state == "on"
+    assert state.attributes["current_activity"] == "forward"
+    assert state.attributes["activity"] == "forward"
+
+    await _call(hass, "remote.turn_off", remote)
+    await cloud.settle()
+    assert hass.states.get(remote).state == "off"
+    assert hass.states.get(remote).attributes["current_activity"] is None
+
+    assert [command["content"] for command in cloud.robot.commands] == [
+        {"speed": 0, "direction": "stop"},
         {"speed": 100, "direction": "left"},
         {"speed": 0, "direction": "stop"},
-        {"speed": 0, "direction": "stop"},
+        {"speed": 100, "direction": "forward"},
+        {"rcMode": "exit"},
     ]
     assert all(
         (command["type"], command["description"]) == ("pwsRequest", "joystick")
         for command in cloud.robot.commands
     )
 
-    cloud.robot.commands.clear()
-    cloud.robot.report_dynamic(
-        {"type": "pwsRequest", "direction": "forward", "content": {}}
-    )
-    await cloud.settle()
-    assert hass.states.get("remote.willy").attributes["activity"] == "forward"
 
-    await _call(hass, "remote.turn_off", "remote.willy")
+async def test_remote_turns_off_at_once(
+    hass: HomeAssistant, cloud: Cloud, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Turning off right after turning on works before anything comes back."""
+    await cloud.set_up()
+    await cloud.report(**CLEANING)
+    monkeypatch.setattr(cloud.robot, "report_dynamic", lambda _message: None)
+
+    await _call(hass, "remote.turn_on", _remote(hass), activity="forward")
+    await _call(hass, "remote.turn_off", _remote(hass))
+
     assert [command["content"] for command in cloud.robot.commands] == [
-        {"rcMode": "exit"}
+        {"speed": 100, "direction": "forward"},
+        {"rcMode": "exit"},
     ]
 
 
-async def test_remote_ignores_a_docked_robot(hass: HomeAssistant, cloud: Cloud) -> None:
-    """A robot that isn't running can't be driven."""
+async def test_remote_reads_either_message_shape(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """A direction can also arrive outside the content, or with no content."""
     await cloud.set_up()
+    await cloud.report(**CLEANING)
 
-    await _call(hass, "remote.turn_on", "remote.willy", activity="forward")
-    await _call(hass, "remote.turn_off", "remote.willy")
+    cloud.robot.report_dynamic({"type": "pwsRequest", "direction": "left"})
+    await cloud.settle()
+    assert hass.states.get(_remote(hass)).state == "on"
+
+    cloud.robot.report_dynamic({"type": "pwsRequest", "rcMode": "exit"})
+    await cloud.settle()
+    assert hass.states.get(_remote(hass)).state == "off"
+
+
+async def test_stopping_the_robot_ends_manual_mode(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """Manual mode doesn't outlast the clean, or come back with the next one."""
+    await cloud.set_up()
+    await cloud.report(**CLEANING)
+    remote = _remote(hass)
+    await _call(hass, "remote.turn_on", remote, activity="forward")
+
+    # Reports during the clean leave it alone
+    await cloud.report(debug={"WIFI_RSSI": -50})
+    assert hass.states.get(remote).state == "on"
+
+    await cloud.report(
+        systemState={"pwsState": "holdWeekly", "robotState": "notConnected"}
+    )
+    assert hass.states.get(remote).state == "off"
+
+    await cloud.report(**CLEANING)
+    assert hass.states.get(remote).state == "off"
+
+
+async def test_remote_refuses_a_docked_robot(hass: HomeAssistant, cloud: Cloud) -> None:
+    """Driving a robot that isn't running says why it can't."""
+    await cloud.set_up()
+    remote = _remote(hass)
+
+    for action, data in (
+        ("remote.turn_on", {}),
+        ("remote.toggle", {}),
+        ("remote.send_command", {"command": "forward"}),
+    ):
+        with pytest.raises(ServiceValidationError) as error:
+            await _call(hass, action, remote, **data)
+        assert error.value.translation_key == "manual_control_needs_running"
+
+    # It is already off, so there is nothing to refuse
+    await _call(hass, "remote.turn_off", remote)
 
     assert cloud.robot.commands == []
+
+
+async def test_remote_keeps_its_entity_id(hass: HomeAssistant, cloud: Cloud) -> None:
+    """The name tells it from the vacuum, without moving an existing entity."""
+    registry = er.async_get(hass)
+    registry.async_get_or_create(
+        "remote",
+        DOMAIN,
+        "remote_serial1_willy",
+        suggested_object_id="poolbot",
+        config_entry=cloud.entry,
+    )
+
+    await cloud.set_up()
+
+    state = hass.states.get("remote.poolbot")
+    assert state.state == "off"
+    assert state.attributes["friendly_name"] == "Willy Manual Control"
+    assert hass.states.get("vacuum.willy").attributes["friendly_name"] == "Willy"
 
 
 async def test_error_fires_an_event(hass: HomeAssistant, cloud: Cloud) -> None:

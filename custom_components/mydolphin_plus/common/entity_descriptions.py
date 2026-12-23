@@ -149,7 +149,7 @@ ENTITY_DESCRIPTIONS: list[MyDolphinPlusEntityDescription] = [
         name="",
         features=RemoteEntityFeature.ACTIVITY,
         activity_list=list(JoystickDirection),
-        translation_key=slugify(DATA_KEY_REMOTE),
+        translation_key="manual_control",
     ),
     MyDolphinPlusLightEntityDescription(
         key=slugify(DATA_KEY_LED),

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The manual control `remote` now shows whether the robot is in manual mode. It was always `unknown`, and turning it off never told the robot to leave manual mode. It goes back to `off` when the robot stops
+- Using the manual control while the robot isn't running shows an error that says to start it first. Before, only the log showed it
+- The manual control `remote` is now called Manual Control, so it can't be mistaken for the vacuum, which has the same name. Existing entity IDs don't change; new installs get `remote.{robot_name}_manual_control`
 - Home Assistant raises a repair when the robot's power supply has been offline for 24 hours. The robot keeps cleaning on its own schedule while it's offline, so this was easy to miss. The repair clears itself once the robot is back. The 24 hours start when Home Assistant first sees the robot offline, and restarting doesn't reset them
 - Reconnecting reuses the same web session instead of opening another one each time, and unloading the integration releases it
 - Unloading or reloading the integration while it logs in, connects or waits to reconnect no longer leaves a second connection running in the background

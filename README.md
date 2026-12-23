@@ -164,7 +164,7 @@ An **LED** `light` turns the robot's LED on and off, and an **LED mode** `select
 
 ### Manual Drive
 
-A **remote** entity drives the robot by hand. Turn it on to start manual mode, choose an activity to move, and turn it off to leave manual mode.
+A **manual control** `remote` drives the robot by hand. It only works while the robot is running, so start a clean with the vacuum first. Turn it on to start manual mode, choose an activity to move, and turn it off to leave manual mode. Its state is `on` during manual mode, and goes back to `off` when the robot stops.
 
 Activities: `stop`, `forward`, `backward`, `left`, `right`.
 
@@ -172,15 +172,17 @@ Activities: `stop`, `forward`, `backward`, `left`, `right`.
 # Start manual mode and drive forward
 service: remote.turn_on
 target:
-  entity_id: remote.{robot_name}
+  entity_id: remote.{robot_name}_manual_control
 data:
   activity: forward
 
 # Stop and leave manual mode
 service: remote.turn_off
 target:
-  entity_id: remote.{robot_name}
+  entity_id: remote.{robot_name}_manual_control
 ```
+
+If you added the robot before v1.3.0, the entity ID is still `remote.{robot_name}`.
 
 ## Error Event
 

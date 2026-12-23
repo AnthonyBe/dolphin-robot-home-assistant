@@ -37,7 +37,7 @@ When the power supply loses its connection to the Maytronics cloud, every entity
 
 | Entity                                       | Type     | Functionality                                                                                                                                                     |
 | -------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [**Remote**](#remote-control-entity-details) | `remote` | Drive the robot by hand:<br/>• **Turn On** / **Send Command** - Move in a direction (forward, backward, left, right, stop)<br/>• **Turn Off** - Leave manual mode |
+| [**Manual Control**](#remote-control-entity-details) | `remote` | Drive the robot by hand:<br/>• **Turn On** / **Send Command** - Move in a direction (forward, backward, left, right, stop)<br/>• **Turn Off** - Leave manual mode |
 
 ---
 
@@ -202,7 +202,7 @@ Home Assistant shows configuration and diagnostic entities in their own sections
 
 | Attribute     | Value                 |
 | ------------- | --------------------- |
-| **Entity ID** | `remote.{robot_name}` |
+| **Entity ID** | `remote.{robot_name}_manual_control`, or `remote.{robot_name}` if added before v1.3.0 |
 | **Platform**  | Remote                |
 | **Features**  | Activity              |
 
@@ -224,11 +224,14 @@ Home Assistant shows configuration and diagnostic entities in their own sections
 
 #### Attributes
 
-- `Activity` - Last direction sent
+- `current_activity` - Last direction sent, or empty outside manual mode
+- `activity_list` - Directions you can choose
+- `activity` - The same as `current_activity`
 
 #### Notes
 
-- The robot only takes directions while it cleans or is already in manual mode. Otherwise the integration logs an error and sends nothing.
+- The robot only takes directions while it cleans or is already in manual mode. Otherwise Home Assistant shows an error and sends nothing.
+- Manual mode ends when the robot stops. After Home Assistant restarts during manual mode, the state is `off` until the next direction.
 - Every direction runs at full speed; `stop` sends speed 0.
 
 ---
@@ -613,19 +616,19 @@ service: remote.turn_on
 data:
   activity: forward
 target:
-  entity_id: remote.my_dolphin
+  entity_id: remote.my_dolphin_manual_control
 
 # Stop
 service: remote.send_command
 data:
   command: stop
 target:
-  entity_id: remote.my_dolphin
+  entity_id: remote.my_dolphin_manual_control
 
 # Leave manual mode
 service: remote.turn_off
 target:
-  entity_id: remote.my_dolphin
+  entity_id: remote.my_dolphin_manual_control
 ```
 
 ### LED Control

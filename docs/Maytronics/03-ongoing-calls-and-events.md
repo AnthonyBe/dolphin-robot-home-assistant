@@ -254,7 +254,7 @@ Messages on `Maytronics/{mus}/main`:
 
 Dynamic message types handled:
 
-- `pwsRequest` — Joystick direction and remote control mode changes
+- `pwsRequest` — Joystick direction and remote control mode changes, read from `content` or the top level. The integration subscribes to the topic it sends commands on, so it can also get its own back, and it notes its own joystick commands as it sends them. Manual mode is forgotten once `pwsState` is no longer `on` or `programming`
 - `iotResponse` — Temperature readings (M700 family)
 
 ---
