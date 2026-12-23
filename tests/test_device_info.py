@@ -1,5 +1,6 @@
 """The power supply and robot devices take their details from the API and shadow."""
 
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
@@ -10,6 +11,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.mydolphin_plus.common.base_entity import (
     MyDolphinPlusBaseEntity,
+)
+from custom_components.mydolphin_plus.common.connectivity_status import (
+    ConnectivityStatus,
 )
 from custom_components.mydolphin_plus.common.consts import (
     DATA_KEY_RSSI,
@@ -175,6 +179,35 @@ async def test_robot_link_waits_for_both_devices(hass: HomeAssistant) -> None:
     coordinator._link_robot_to_power_supply()
 
     assert device_registry.async_get(robot.id).via_device_id is None
+
+
+async def test_refresh_links_robot_to_power_supply(hass: HomeAssistant) -> None:
+    """A connected refresh sets the link; nothing else does."""
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+
+    device_registry = dr.async_get(hass)
+    coordinator = _coordinator(hass, DETAILS, SHADOW, entry)
+    coordinator._create_power_supply_device()
+    robot = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, **coordinator.get_device_fields()
+    )
+    assert robot.via_device_id is None
+
+    coordinator._api.status = ConnectivityStatus.CONNECTED
+    coordinator._aws_client.status = ConnectivityStatus.CONNECTED
+    coordinator._aws_down_since = None
+    coordinator._reconnect_pending = False
+    coordinator._reauth_in_progress = False
+    # Recent enough that the refresh does not call the API or AWS
+    coordinator._last_update_api = datetime.now().astimezone().timestamp()
+    coordinator._last_update_ws = coordinator._last_update_api
+    coordinator._set_system_status_details = lambda: None
+
+    await coordinator._async_update_data()
+
+    power_supply = coordinator.find_device(POWER_SUPPLY)
+    assert device_registry.async_get(robot.id).via_device_id == power_supply.id
 
 
 def test_power_supply_entity_keeps_its_ids(hass: HomeAssistant) -> None:
