@@ -21,6 +21,7 @@ It talks to the same Maytronics cloud as the app, so it needs a MyDolphin Plus a
 The following robots have been tested with this fork. As an unofficial project that Maytronics doesn't support, it can't promise to keep working with current or future robots.
 
 - Dolphin Premium 2000 (robot type S4)
+- Dolphin Aquawize AW6 (robot type Q7)
 
 M700 robots also get a water temperature sensor.
 
@@ -72,12 +73,11 @@ Common set-up mistakes:
 
 ## What to Expect
 
-These look like faults or slow code, but they are how the robot and the Maytronics cloud work. The timings are from a Dolphin Aquawize AW6; other models may differ.
+These look like faults, but they are how the robot and the Maytronics cloud work. The timings are from a Dolphin Aquawize AW6; other models may differ.
 
 ### Starting and stopping
 
-- **Changes take a few seconds to show.** Commands go through the Maytronics cloud, and Home Assistant shows a new state only once the robot reports it. Expect about 5 to 10 seconds after you press Start or Pause.
-- **Choosing a clean mode starts a clean.** The robot has one command for both. While it is idle, choosing a different mode is enough, so don't press Start as well. Choosing the mode that is already selected does nothing; press Start for that.
+- **Choosing a clean mode starts a clean.** Home Assistant calls the mode the vacuum's fan speed. The robot has one command for both. While it is idle, choosing a different mode is enough, so don't press Start as well. Choosing the mode that is already selected does nothing; press Start for that.
 - **Pause shows as Docked, not Paused.** Pausing turns the robot off at its power supply, which ends the clean. Start begins a new clean with the full time, not the rest of the old one, and the cycle count goes up.
 - **Docked means idle.** It says the robot isn't running, not where it is in the pool.
 - **Turning the power supply back on can start a clean.** If a smart plug or timer cuts its power, the robot may start cleaning when the power returns, whatever its schedule says.
@@ -85,12 +85,12 @@ These look like faults or slow code, but they are how the robot and the Maytroni
 ### Sensors
 
 - **Filter Status starts again with each clean.** It reads Not available for about the first 3 minutes, then Empty, and rises as the filter fills. A clean shorter than that ends without a reading.
-- **Robot Status reads Disconnected between cleans.** The power supply turns the robot off when it isn't cleaning. The Power Supply Connection sensor shows whether Home Assistant can reach it.
+- **Robot Status reads Disconnected between cleans.** The power supply turns the robot off when it isn't cleaning. The Power Supply Connection sensor shows whether the power supply is online.
 - **Status reads Idle (Weekly) between cleans** when the robot has a weekly schedule in the MyDolphin Plus app.
 
 ### Connection
 
-- **The robot keeps cleaning while it is offline.** Its schedule runs in the power supply, so a lost Wi-Fi connection doesn't stop it. Home Assistant shows its entities as unavailable until it reconnects.
+- **The robot keeps cleaning while it is offline.** Its schedule runs in the power supply, so a lost Wi-Fi connection doesn't stop it. Home Assistant shows its entities as unavailable until it reconnects, apart from the two connection sensors.
 - **Reloading soon after a restart logs a warning** that the token fetch is rate limited. The integration still connects.
 
 ## Vacuum Entity

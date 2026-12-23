@@ -184,6 +184,7 @@ sequenceDiagram
 
     Note over User,Broker: vacuum.set_fan_speed
     User->>Coord: _set_cleaning_mode(fan_speed)
+    Note over Coord: Does nothing if this is already the mode
     Coord->>AWS: set_cleaning_mode(fan_speed)
     AWS->>Broker: shadow/update → desired.cleaningMode
 ```
