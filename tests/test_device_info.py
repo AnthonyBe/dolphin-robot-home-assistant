@@ -138,7 +138,7 @@ async def test_device_registry_updated(hass: HomeAssistant) -> None:
 
 
 async def test_robot_link_survives_device_info_updates(hass: HomeAssistant) -> None:
-    """Re-adding the robot's entities keeps its link and logs no deprecation."""
+    """Re-adding the robot's entities keeps its link to the power supply."""
     entry = MockConfigEntry(domain=DOMAIN)
     entry.add_to_hass(hass)
 
@@ -154,7 +154,6 @@ async def test_robot_link_survives_device_info_updates(hass: HomeAssistant) -> N
     device_registry.async_get_or_create(
         config_entry_id=entry.entry_id, **coordinator.get_device_fields()
     )
-    coordinator._link_robot_to_power_supply()
 
     power_supply = next(
         device
