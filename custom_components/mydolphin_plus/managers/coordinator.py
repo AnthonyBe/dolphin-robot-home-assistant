@@ -1238,9 +1238,12 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
     async def _exit_joystick_mode(self, _entity_description: EntityDescription):
         _LOGGER.debug("Exit joystick mode")
 
-        # Turning off something already off is not an error. Read the latest data,
-        # as the system details wait for the next refresh
-        if self.aws_data.get(DATA_SECTION_ACTIVITY) is not None:
+        # A running robot may be in manual mode without us knowing, after a restart
+        # or a lost command, so tell it to leave whatever the remote shows
+        if (
+            self._system_details.is_active
+            or self.aws_data.get(DATA_SECTION_ACTIVITY) is not None
+        ):
             self._aws_client.exit_joystick_mode()
 
     async def _set_joystick_mode(

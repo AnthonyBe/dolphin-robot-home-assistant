@@ -231,7 +231,7 @@ Home Assistant shows configuration and diagnostic entities in their own sections
 #### Notes
 
 - The robot only takes directions while it cleans or is already in manual mode. Otherwise Home Assistant shows an error and sends nothing.
-- Manual mode ends when the robot stops. After Home Assistant restarts during manual mode, the state is `off` until the next direction.
+- Manual mode ends when the robot stops. After Home Assistant restarts during manual mode, the state is `off` until the next direction, but Turn Off still works.
 - Every direction runs at full speed; `stop` sends speed 0.
 
 ---

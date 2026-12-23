@@ -221,14 +221,14 @@ sequenceDiagram
 
     Note over User,Broker: remote.turn_off (exit joystick)
     User->>Coord: _exit_joystick_mode()
-    Coord->>Coord: Check is_manual_mode
+    Coord->>Coord: Check is_active or in manual mode
 
-    alt In manual mode
+    alt Robot is active or in manual mode
         Coord->>AWS: exit_joystick_mode()
         AWS->>AWS: _send_dynamic_command("joystick", exit payload)
         AWS->>Broker: Maytronics/{mus}/main
         Note right of Broker: {"type": "pwsRequest",<br/>"description": "joystick",<br/>"content": {"rcMode": "exit"}}
-    else Not in manual mode
+    else Robot is not running
         Coord->>Coord: Already off, send nothing
     end
 ```

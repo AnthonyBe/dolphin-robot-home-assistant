@@ -337,6 +337,24 @@ async def test_remote_turns_off_at_once(
     ]
 
 
+async def test_remote_leaves_manual_mode_after_a_reload(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """Manual mode isn't in the shadow, so a reload forgets it; off still works."""
+    await cloud.set_up()
+    await cloud.report(**CLEANING)
+    await _call(hass, "remote.turn_on", _remote(hass), activity="forward")
+
+    assert await hass.config_entries.async_reload(cloud.entry.entry_id)
+    await cloud.settle()
+    assert hass.states.get(_remote(hass)).state == "off"
+
+    await _call(hass, "remote.turn_off", _remote(hass))
+    assert [command["content"] for command in cloud.robot.commands] == [
+        {"rcMode": "exit"}
+    ]
+
+
 async def test_remote_reads_either_message_shape(
     hass: HomeAssistant, cloud: Cloud
 ) -> None:
@@ -362,8 +380,10 @@ async def test_stopping_the_robot_ends_manual_mode(
     remote = _remote(hass)
     await _call(hass, "remote.turn_on", remote, activity="forward")
 
-    # Reports during the clean leave it alone
+    # Reports while it runs leave it alone
     await cloud.report(debug={"WIFI_RSSI": -50})
+    assert hass.states.get(remote).state == "on"
+    await cloud.report(systemState={"pwsState": "programming"})
     assert hass.states.get(remote).state == "on"
 
     await cloud.report(
