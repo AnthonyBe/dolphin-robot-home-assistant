@@ -266,6 +266,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
     async def terminate(self):
         """Close both connections; any retry still waiting gives up."""
         self._is_terminated = True
+        self._mqtt_debouncer.async_shutdown()
 
         await self._aws_client.close()
         await self._api.terminate()
