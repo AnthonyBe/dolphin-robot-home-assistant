@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
+from unittest.mock import Mock
 
 from awscrt import mqtt
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -93,6 +94,7 @@ async def test_unloading_cancels_a_waiting_reconnect(
     coordinator._config_manager = SimpleNamespace(entry_id=entry.entry_id)
     coordinator._api = SimpleNamespace(initialize=login, terminate=close_api)
     coordinator._aws_client = SimpleNamespace(close=close_aws, terminate=close_aws)
+    coordinator._mqtt_debouncer = Mock()
     coordinator._reconnection_attempts = 0
     coordinator._is_terminated = False
 
@@ -111,6 +113,8 @@ async def test_unloading_cancels_a_waiting_reconnect(
     await coordinator._reconnect()
     assert logins == 1
     assert closed == ["aws", "aws", "api"]
+    # A refresh already scheduled would run after the unload
+    coordinator._mqtt_debouncer.async_shutdown.assert_called_once_with()
 
 
 async def test_unloading_during_startup_cancels_the_connection(

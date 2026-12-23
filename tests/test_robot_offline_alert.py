@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
+from unittest.mock import Mock
 
 import pytest
 from homeassistant.helpers import issue_registry as ir
@@ -166,6 +167,7 @@ async def test_reloading_keeps_it_ignored(
 
     coordinator._aws_client.close = close
     coordinator._api.terminate = close
+    coordinator._mqtt_debouncer = Mock()
     await coordinator.terminate()
     await _refresh(await _start(hass, entry), OFFLINE)
 
