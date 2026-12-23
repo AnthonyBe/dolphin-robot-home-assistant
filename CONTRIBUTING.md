@@ -19,10 +19,10 @@ The project uses [uv](https://docs.astral.sh/uv/) for Python 3.13 and its depend
 | `scripts/develop` | Starts Home Assistant on port 8123 with the integration loaded and debug logging on |
 | `scripts/lint` | Formats and lints with ruff, fixing what it can |
 | `scripts/tests` | Runs the pytest suite |
-| `uv run python scripts/check.py` | Runs everything CI requires and prints a summary for the pull request |
+| `uv run python scripts/check.py` | Runs the checks that work locally and prints a summary for the pull request |
 | `scripts/version-bump` | Bumps the version in `manifest.json` and `pyproject.toml` |
 
-Run `scripts/lint`, then `uv run python scripts/check.py`, before opening a pull request. Everything must say `PASS`.
+Run `scripts/lint`, then `uv run python scripts/check.py`, before opening a pull request. Everything must say `PASS`. CI also runs hassfest, HACS validation, the pull request description check and the tests on the newest Home Assistant.
 
 `.ruff.toml` turns on every ruff rule, then lists the ones the existing code still breaks. New code should pass them anyway. When you clean up a rule across the code, remove it from that list.
 
