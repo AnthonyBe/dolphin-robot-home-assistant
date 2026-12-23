@@ -17,6 +17,8 @@ CHECKLISTS = (STANDARDS, "Checklist")
 TEMPLATE = Path(__file__).parents[1] / ".github" / "pull_request_template.md"
 
 FENCE = re.compile(r"\s*(?:[-*] +)?(`{3,}(?=[^`]*$)|~{3,})")
+# Inline code, where GitHub shows a comment marker instead of starting a comment
+INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 BOX = re.compile(r"^\s*[-*] \[([ xX])\] +(.+?)\s*$", re.MULTILINE)
 # A reason is required, and the template's placeholder isn't one.
 NOT_APPLICABLE = re.compile(r"\bN/A: *(?!reason\W*$)\S")
@@ -50,6 +52,7 @@ def parse(body: str) -> dict[str, Section]:
             if not end:
                 continue
             in_comment = False
+        line = INLINE_CODE.sub(lambda code: code[0].replace("<!--", "&lt;!--"), line)
         line = re.sub(r"<!--.*?-->", "", line)
         if "<!--" in line:
             line = line.partition("<!--")[0]

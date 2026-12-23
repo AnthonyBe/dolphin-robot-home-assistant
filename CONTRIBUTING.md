@@ -63,7 +63,7 @@ Don't change unique IDs, entity IDs, stored config entry data or the minimum Hom
 
 1. Run `scripts/version-bump` on a new branch and pick the bump. Versions look like `v1.0.26` for stable releases and `v1.0.26b3` for betas.
 2. Rename `## Unreleased` in `CHANGELOG.md` to the new version, open a `release: vX.Y.Z` pull request and merge it.
-3. Run the **Release** workflow from the Actions tab, or `gh workflow run release.yml --ref <branch>`.
+3. Run the **Release** workflow on `main`, not the release branch, from the Actions tab, or `gh workflow run release.yml --ref main`.
 
 The workflow reads the version from `manifest.json`, fails if that tag exists, tags the commit, builds `mydolphin_plus.zip`, and publishes a GitHub release with generated notes. Versions ending in `aN`, `bN` or `rcN` are marked as prereleases.
 
