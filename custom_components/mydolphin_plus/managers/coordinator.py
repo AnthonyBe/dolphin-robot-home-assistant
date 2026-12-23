@@ -25,7 +25,7 @@ from homeassistant.const import (
     SERVICE_TURN_OFF,
     SERVICE_TURN_ON,
 )
-from homeassistant.core import Event, callback
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
@@ -138,6 +138,21 @@ from .rest_api import RestAPI
 _LOGGER = logging.getLogger(__name__)
 
 
+def offline_issue_id(entry_id: str) -> str:
+    """Return the ID of the entry's offline repair."""
+    return f"{ISSUE_ROBOT_OFFLINE}_{entry_id}"
+
+
+@callback
+def async_delete_offline_issue(hass: HomeAssistant, entry_id: str) -> None:
+    """
+    Remove the entry's offline repair, and with it the user's choice to ignore it.
+
+    So don't call this on a reload, only when the repair no longer applies.
+    """
+    ir.async_delete_issue(hass, DOMAIN, offline_issue_id(entry_id))
+
+
 class MyDolphinPlusCoordinator(DataUpdateCoordinator):
     """My custom coordinator."""
 
@@ -175,6 +190,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         self._reconnect_pending = False
         self._aws_down_since: float | None = None
         self._is_terminated = False
+        self.has_platforms = False
 
         # MQTT debouncing
         self._mqtt_debouncer = Debouncer(
@@ -251,9 +267,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         """Close both connections; any retry still waiting gives up."""
         self._is_terminated = True
 
-        self._delete_offline_issue()
-
-        await self._aws_client.terminate()
+        await self._aws_client.close()
         await self._api.terminate()
 
     async def initialize(self):
@@ -262,6 +276,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         self._create_power_supply_device()
 
         entry = self.config_manager.entry
+        self.has_platforms = True
         await self.hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
         _LOGGER.info(f"Start loading {DOMAIN} integration, Entry ID: {entry.entry_id}")
@@ -479,6 +494,10 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
             await self._api.update()
 
+            # The entry was unloaded during those requests
+            if self._is_terminated:
+                return
+
             await self._aws_client.update_api_data(self.api_data)
 
             await self._aws_client.initialize()
@@ -663,7 +682,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             if offline_since is not None:
                 await self.config_manager.update_offline_since(None)
 
-            self._delete_offline_issue()
+            async_delete_offline_issue(self.hass, self.config_manager.entry_id)
             return
 
         now = dt_util.utcnow().timestamp()
@@ -680,7 +699,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         ir.async_create_issue(
             self.hass,
             DOMAIN,
-            self._offline_issue_id,
+            offline_issue_id(self.config_manager.entry_id),
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key=ISSUE_ROBOT_OFFLINE,
@@ -689,13 +708,6 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
                 "since": since.strftime("%Y-%m-%d %H:%M"),
             },
         )
-
-    @property
-    def _offline_issue_id(self) -> str:
-        return f"{ISSUE_ROBOT_OFFLINE}_{self.config_manager.entry_id}"
-
-    def _delete_offline_issue(self) -> None:
-        ir.async_delete_issue(self.hass, DOMAIN, self._offline_issue_id)
 
     def _reconnect_if_stuck(self):
         """

@@ -150,20 +150,23 @@ async def test_brief_drops_never_raise_it(
     assert _issue(hass, entry) is None
 
 
-async def test_unloading_clears_the_repair(
+async def test_reloading_keeps_it_ignored(
     hass: HomeAssistant, entry: MockConfigEntry, freezer: FrozenDateTimeFactory
 ) -> None:
-    """A disabled integration can't tell whether the robot is back."""
+    """Someone who has put the robot away only has to ignore the repair once."""
     coordinator = await _start(hass, entry)
     await _refresh(coordinator, OFFLINE)
     freezer.tick(ROBOT_OFFLINE_ALERT_AFTER)
     await _refresh(coordinator, OFFLINE)
+    issue_id = f"robot_offline_{entry.entry_id}"
+    ir.async_ignore_issue(hass, DOMAIN, issue_id, ignore=True)
 
-    async def terminate() -> None:
+    async def close() -> None:
         return None
 
-    coordinator._aws_client.terminate = terminate
-    coordinator._api.terminate = terminate
+    coordinator._aws_client.close = close
+    coordinator._api.terminate = close
     await coordinator.terminate()
+    await _refresh(await _start(hass, entry), OFFLINE)
 
-    assert _issue(hass, entry) is None
+    assert _issue(hass, entry).dismissed_version is not None

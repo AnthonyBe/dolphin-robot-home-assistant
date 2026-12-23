@@ -38,7 +38,10 @@ from .common.consts import (
     STORAGE_DATA_SERIAL_NUMBER,
 )
 from .managers.config_manager import ConfigManager
-from .managers.coordinator import MyDolphinPlusCoordinator
+from .managers.coordinator import (
+    MyDolphinPlusCoordinator,
+    async_delete_offline_issue,
+)
 from .models.exceptions import LoginError
 
 _LOGGER = logging.getLogger(__name__)
@@ -222,11 +225,19 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry):
     domain_data = hass.data.get(DOMAIN, {})
     coordinator: MyDolphinPlusCoordinator | None = domain_data.get(entry_id)
 
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    # The platforms only load once Home Assistant has started, and unloading ones
+    # that never loaded raises an error
+    unload_ok = True
+    if coordinator is not None and coordinator.has_platforms:
+        unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:
         if coordinator is not None:
             await coordinator.terminate()
+
+        # A disabled entry can't tell when the robot is back
+        if entry.disabled_by is not None:
+            async_delete_offline_issue(hass, entry_id)
 
         domain_data.pop(entry_id, None)
 
@@ -244,3 +255,5 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry):
     config_manager = ConfigManager(hass, entry)
 
     await config_manager.remove(entry_id)
+
+    async_delete_offline_issue(hass, entry_id)

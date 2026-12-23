@@ -5,10 +5,15 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
+from awscrt import mqtt
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import custom_components.mydolphin_plus.managers.coordinator as coordinator_module
+from custom_components.mydolphin_plus.common.connectivity_status import (
+    ConnectivityStatus,
+)
 from custom_components.mydolphin_plus.common.consts import DOMAIN
+from custom_components.mydolphin_plus.managers.aws_client import AWSClient
 from custom_components.mydolphin_plus.managers.coordinator import (
     MyDolphinPlusCoordinator,
 )
@@ -87,7 +92,7 @@ async def test_unloading_cancels_a_waiting_reconnect(
     coordinator.hass = hass
     coordinator._config_manager = SimpleNamespace(entry_id=entry.entry_id)
     coordinator._api = SimpleNamespace(initialize=login, terminate=close_api)
-    coordinator._aws_client = SimpleNamespace(terminate=close_aws)
+    coordinator._aws_client = SimpleNamespace(close=close_aws, terminate=close_aws)
     coordinator._reconnection_attempts = 0
     coordinator._is_terminated = False
 
@@ -128,3 +133,74 @@ async def test_unloading_during_startup_cancels_the_connection(
     coordinator._is_terminated = True
     await coordinator.on_home_assistant_start(None)
     assert started == [True]
+
+
+async def test_unloading_during_login_opens_no_connection(
+    hass: HomeAssistant,
+) -> None:
+    """Web requests still running at the unload don't lead to a connection."""
+    connected = []
+    coordinator = MyDolphinPlusCoordinator.__new__(MyDolphinPlusCoordinator)
+    coordinator.hass = hass
+    coordinator._config_manager = SimpleNamespace(entry_id="entry-id")
+    coordinator._is_terminated = False
+
+    async def unloaded_while_loading() -> None:
+        coordinator._is_terminated = True
+
+    async def update_api_data(_data: dict) -> None:
+        return None
+
+    async def connect() -> None:
+        connected.append(True)
+
+    coordinator._api = SimpleNamespace(data={}, update=unloaded_while_loading)
+    coordinator._aws_client = SimpleNamespace(
+        update_api_data=update_api_data, initialize=connect
+    )
+
+    await coordinator._on_api_status_changed("entry-id", ConnectivityStatus.CONNECTED)
+
+    assert connected == []
+
+
+async def test_closing_while_the_client_loads(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A client closed before it connects never does."""
+    client = AWSClient(
+        hass,
+        SimpleNamespace(entry_id="entry-id", motor_unit_serial="MOTOR1"),
+        lambda: None,
+    )
+    connected = []
+
+    async def closed_while_loading() -> bytes:
+        await client.close()
+        return b""
+
+    monkeypatch.setattr(client, "_get_certificate", closed_while_loading)
+    monkeypatch.setattr(
+        client,
+        "_get_client",
+        lambda *_args: SimpleNamespace(connect=lambda: connected.append(True)),
+    )
+
+    await client.initialize()
+
+    assert connected == []
+
+
+async def test_closing_while_connecting(hass: HomeAssistant) -> None:
+    """A connection that completes after closing is dropped straight away."""
+    client = AWSClient(hass, SimpleNamespace(entry_id="entry-id"), lambda: None)
+    dropped = []
+    await client.close()
+
+    client._on_connection_success(
+        SimpleNamespace(disconnect=lambda: dropped.append(True)),
+        mqtt.OnConnectionSuccessData(),
+    )
+
+    assert dropped == [True]
+    assert client.status == ConnectivityStatus.DISCONNECTED
