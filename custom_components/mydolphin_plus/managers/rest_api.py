@@ -299,11 +299,26 @@ class RestAPI:
         await self._login()
 
     async def terminate(self):
-        if self._session is not None:
+        """Release the web session."""
+        if self._session is None:
+            return
+
+        if self._is_home_assistant:
+            # The connector is shared with the rest of Home Assistant, so only
+            # let go of it
+            self._session.detach()
+        else:
             await self._session.close()
-            self._set_status(ConnectivityStatus.DISCONNECTED, "terminate requested")
+
+        self._session = None
+        self._set_status(ConnectivityStatus.DISCONNECTED, "terminate requested")
 
     async def _initialize_session(self):
+        # Every reconnect comes through here; a new session each time would stay
+        # registered with Home Assistant until it stops
+        if self._session is not None and not self._session.closed:
+            return
+
         try:
             if self._is_home_assistant:
                 self._session = async_create_clientsession(hass=self._hass)

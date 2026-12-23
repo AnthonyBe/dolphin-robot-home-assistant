@@ -292,5 +292,11 @@
     "robot_offline": {
       "message": "Le robot est hors ligne. Vérifiez que le bloc d'alimentation est allumé et connecté au Wi-Fi."
     }
+  },
+  "issues": {
+    "robot_offline": {
+      "title": "{name} est hors ligne depuis le {since}",
+      "description": "Home Assistant n'a plus de contact avec {name} depuis le {since}. Le robot peut continuer à nettoyer selon son propre programme, mais Home Assistant ne peut ni afficher son état ni le contrôler.\n\nPour résoudre le problème :\n\n1. Éteignez le bloc d'alimentation, attendez une minute, puis rallumez-le.\n2. Vérifiez que le bloc d'alimentation est à portée de votre Wi-Fi.\n3. S'il ne se connecte toujours pas, configurez à nouveau son Wi-Fi dans l'application MyDolphin Plus.\n\nCette réparation disparaît d'elle-même dès que le robot est de nouveau en ligne. Si vous avez rangé le robot, vous pouvez l'ignorer."
+    }
   }
 }

@@ -25,6 +25,7 @@ from ..common.consts import (
     STORAGE_DATA_LAST_AWS_CREDENTIALS_FETCH,
     STORAGE_DATA_LAST_TOKEN_FETCH,
     STORAGE_DATA_MOTOR_UNIT_SERIAL,
+    STORAGE_DATA_OFFLINE_SINCE,
     STORAGE_DATA_REFRESH_TOKEN,
     STORAGE_DATA_SERIAL_NUMBER,
     TO_REDACT,
@@ -132,6 +133,11 @@ class ConfigManager:
     def aws_credentials_expiry(self) -> float:
         expiry = self._data.get(AWS_CREDENTIALS_EXPIRY, 0) or 0
         return expiry
+
+    @property
+    def offline_since(self) -> float | None:
+        """When the power supply was first seen offline, or None while online."""
+        return self._data.get(STORAGE_DATA_OFFLINE_SINCE)
 
     @property
     def _token_details(self):
@@ -304,6 +310,12 @@ class ConfigManager:
         if expiry is not None:
             self._data[AWS_CREDENTIALS_EXPIRY] = expiry
             await self._save()
+
+    async def update_offline_since(self, timestamp: float | None) -> None:
+        """Keep the time across restarts, which would otherwise reset it."""
+        self._data[STORAGE_DATA_OFFLINE_SINCE] = timestamp
+
+        await self._save()
 
     def get_debug_data(self) -> dict:
         data = self._config_data.to_dict()

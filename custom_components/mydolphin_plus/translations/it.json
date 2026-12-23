@@ -292,5 +292,11 @@
     "robot_offline": {
       "message": "Il robot è offline. Verifica che l'alimentatore sia acceso e connesso al Wi-Fi."
     }
+  },
+  "issues": {
+    "robot_offline": {
+      "title": "{name} è offline dal {since}",
+      "description": "Home Assistant non ha contatti con {name} dal {since}. Il robot potrebbe continuare a pulire secondo il proprio programma, ma Home Assistant non può mostrarne lo stato né controllarlo.\n\nPer risolvere:\n\n1. Spegni l'alimentatore, attendi un minuto, poi riaccendilo.\n2. Verifica che l'alimentatore sia nel raggio del Wi-Fi.\n3. Se non si connette ancora, configura di nuovo il Wi-Fi nell'app MyDolphin Plus.\n\nQuesta riparazione scompare da sola quando il robot torna online. Se hai messo via il robot, puoi ignorarla."
+    }
   }
 }
