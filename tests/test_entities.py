@@ -18,33 +18,45 @@ if TYPE_CHECKING:
 
     from .cloud import Cloud
 
+# By unique ID, because Home Assistant has changed the entity IDs it suggests for
+# new installs. A changed unique ID loses the entity's history and settings
 DOCKED_STATES = {
-    "binary_sensor.willy_aws_broker": "on",
-    "binary_sensor.willy_power_supply_connection": "on",
-    "button.willy_reset_filter_indicator": "unknown",
-    "light.willy_led": "on",
-    "number.willy_cycle_time": "120",
-    "number.willy_led_intensity": "80",
-    "remote.willy": "unknown",
-    "select.willy_led_mode": "1",
-    "sensor.willy_clean_mode": "ultra",
-    "sensor.willy_cycle_count": "43",
-    "sensor.willy_cycle_time_left": "0.0",
-    "sensor.willy_filter_status": "empty",
-    "sensor.willy_network_name": "Pool",
-    "sensor.willy_power_supply_error": "0",
-    "sensor.willy_power_supply_status": "holdweekly",
-    "sensor.willy_robot_error": "0",
-    "sensor.willy_robot_status": "notconnected",
-    "sensor.willy_robot_type": "Q7",
-    "sensor.willy_rssi": "-42",
-    "sensor.willy_status": "holdweekly",
-    "vacuum.willy": "docked",
+    "binary_sensor_serial1_willy_aws_broker": "on",
+    "binary_sensor_serial1_willy_power_supply_connection": "on",
+    "button_serial1_willy_reset_filter_indicator": "unknown",
+    "light_serial1_willy_led": "on",
+    "number_serial1_willy_cycle_time": "120",
+    "number_serial1_willy_led_intensity": "80",
+    "remote_serial1_willy": "unknown",
+    "select_serial1_willy_led_mode": "1",
+    "sensor_serial1_willy_clean_mode": "ultra",
+    "sensor_serial1_willy_cycle_count": "43",
+    "sensor_serial1_willy_cycle_time_left": "0.0",
+    "sensor_serial1_willy_filter_status": "empty",
+    "sensor_serial1_willy_network_name": "Pool",
+    "sensor_serial1_willy_power_supply_error": "0",
+    "sensor_serial1_willy_power_supply_status": "holdweekly",
+    "sensor_serial1_willy_robot_error": "0",
+    "sensor_serial1_willy_robot_status": "notconnected",
+    "sensor_serial1_willy_robot_type": "Q7",
+    "sensor_serial1_willy_rssi": "-42",
+    "sensor_serial1_willy_status": "holdweekly",
+    "vacuum_serial1_willy": "docked",
 }
 STAY_AVAILABLE = {
-    "binary_sensor.willy_aws_broker",
-    "binary_sensor.willy_power_supply_connection",
+    "binary_sensor_serial1_willy_aws_broker",
+    "binary_sensor_serial1_willy_power_supply_connection",
 }
+
+
+def _states(hass: HomeAssistant, cloud: Cloud) -> dict[str, str]:
+    """Return every entity's state by its unique ID."""
+    entries = er.async_entries_for_config_entry(
+        er.async_get(hass), cloud.entry.entry_id
+    )
+    return {
+        entry.unique_id: hass.states.get(entry.entity_id).state for entry in entries
+    }
 
 
 async def _call(hass: HomeAssistant, action: str, entity_id: str, **data: Any) -> None:
@@ -55,28 +67,10 @@ async def _call(hass: HomeAssistant, action: str, entity_id: str, **data: Any) -
 
 
 async def test_docked_robot(hass: HomeAssistant, cloud: Cloud) -> None:
-    """Setting up creates every entity with the robot's state."""
+    """Setting up creates every entity, with its unique ID and the robot's state."""
     await cloud.set_up()
 
-    states = {state.entity_id: state.state for state in hass.states.async_all()}
-    assert states == DOCKED_STATES
-
-
-async def test_unique_ids(hass: HomeAssistant, cloud: Cloud) -> None:
-    """
-    Unique IDs never change.
-
-    Changing one loses the entity's history and breaks the user's automations.
-    """
-    await cloud.set_up()
-
-    entries = er.async_entries_for_config_entry(
-        er.async_get(hass), cloud.entry.entry_id
-    )
-    assert {entry.entity_id: entry.unique_id for entry in entries} == {
-        entity_id: entity_id.replace(".willy", ".serial1_willy").replace(".", "_")
-        for entity_id in DOCKED_STATES
-    }
+    assert _states(hass, cloud) == DOCKED_STATES
 
 
 async def test_robot_links_to_its_power_supply(
@@ -158,9 +152,9 @@ async def test_offline_robot(hass: HomeAssistant, cloud: Cloud) -> None:
     await cloud.report(isConnected={"connected": False})
 
     unavailable = {
-        state.entity_id
-        for state in hass.states.async_all()
-        if state.state == STATE_UNAVAILABLE
+        unique_id
+        for unique_id, state in _states(hass, cloud).items()
+        if state == STATE_UNAVAILABLE
     }
     assert unavailable == set(DOCKED_STATES) - STAY_AVAILABLE
     connection = hass.states.get("binary_sensor.willy_power_supply_connection")

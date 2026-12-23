@@ -11,9 +11,10 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import AsyncGenerator, Generator
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
@@ -53,13 +54,13 @@ def fail_on_ha_report(caplog: pytest.LogCaptureFixture) -> Generator[None]:
 
 
 @pytest.fixture
-def cloud(
+async def cloud(
     hass: HomeAssistant,
     enable_custom_integrations: None,  # noqa: ARG001
     freezer: FrozenDateTimeFactory,
     aioclient_mock: Any,
     hass_storage: dict[str, Any],
-) -> Generator[Cloud]:
+) -> AsyncGenerator[Cloud]:
     """Return a robot's cloud account, not yet set up in Home Assistant."""
     fake = Cloud(hass, freezer, aioclient_mock, hass_storage)
 
@@ -67,3 +68,7 @@ def cloud(
         AWSClient, "_get_client", autospec=True, side_effect=fake.connect
     ):
         yield fake
+
+        # Stops its timers, which current test tools check for
+        if fake.entry.state is ConfigEntryState.LOADED:
+            await hass.config_entries.async_unload(fake.entry.entry_id)
