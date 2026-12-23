@@ -4,7 +4,7 @@
 
 Integration with MyDolphin Plus to monitor and control your robot
 
-[Changelog](https://github.com/sh00t2kill/dolphin-robot/blob/master/CHANGELOG.md)
+[Changelog](https://github.com/sebr/dolphin-robot-home-assistant/blob/main/CHANGELOG.md)
 
 ## How to
 
