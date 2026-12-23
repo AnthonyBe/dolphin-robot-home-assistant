@@ -4,7 +4,7 @@
 
 - Home Assistant raises a repair when the robot's power supply has been offline for 24 hours. The robot keeps cleaning on its own schedule while it's offline, so this was easy to miss. The repair clears itself once the robot is back. The 24 hours start when Home Assistant first sees the robot offline, and restarting doesn't reset them
 - Reconnecting reuses the same web session instead of opening another one each time, and unloading the integration releases it
-- Changes show sooner, such as Docked after you press Pause. Home Assistant could hold back the robot's report for 10 seconds after a command; now it takes about 2 seconds
+- Changes show sooner, such as Docked after you press Pause. Home Assistant could hold back the robot's report for 10 seconds after a command; now it shows about 2 seconds after the report arrives
 - Unloading or reloading the integration while it logs in, connects or waits to reconnect no longer leaves a second connection running in the background
 - The integration can be reloaded, disabled or removed while Home Assistant is still starting. This could fail with `Config entry was never loaded!`
 

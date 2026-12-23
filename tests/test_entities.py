@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -98,7 +99,7 @@ async def test_cleaning_robot(hass: HomeAssistant, cloud: Cloud) -> None:
     """A clean in progress shows in the vacuum, status and time left."""
     await cloud.set_up()
 
-    started = int(cloud.freezer().timestamp()) - 1800
+    started = int(time.time()) - 1800
     await cloud.report(
         **CLEANING,
         cycleInfo={

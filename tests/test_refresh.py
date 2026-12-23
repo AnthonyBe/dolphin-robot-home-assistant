@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import patch
@@ -61,7 +62,7 @@ async def test_a_burst_of_reports_refreshes_once(
     coordinator = cloud.entry.runtime_data
 
     # Recent, so the first report doesn't refresh at once
-    coordinator._last_mqtt_refresh = cloud.freezer().timestamp()
+    coordinator._last_mqtt_refresh = time.time()
 
     with patch.object(
         coordinator,
