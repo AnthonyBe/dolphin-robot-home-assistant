@@ -169,7 +169,7 @@ Home Assistant shows configuration and diagnostic entities in their own sections
 
 #### Functionality
 
-- **Start** (`vacuum.start`) - Start a clean in the current mode. Within a minute of the start, when the robot starts up, the integration sets the cycle time to the robot's own time for that mode. Otherwise the robot would reuse the time of its last clean.
+- **Start** (`vacuum.start`) - Start a clean in the last mode used. After Pickup that is Pickup, so choose a mode instead. Within a minute of the start, when the robot starts up, the integration sets the cycle time to the robot's own time for that mode. Otherwise the robot would reuse the time of its last clean.
 - **Pause** (`vacuum.pause`) - Turn the power supply off, which ends the clean. It does nothing while the robot is docked.
 - **Stop** (`vacuum.stop`) - The same as Pause.
 - **Return to Base** (`vacuum.return_to_base`) - Run Pickup, which brings the robot to the pool wall so you can lift it out.

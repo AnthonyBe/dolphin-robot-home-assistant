@@ -268,7 +268,7 @@ features:
 
 ### Vacuum Card
 
-[Vacuum Card](https://github.com/denysdovhan/vacuum-card) by Denys Dovhan shows the robot, its clean and its controls in one card. Install it from the Home Assistant Marketplace, then add a manual card. Replace `{robot_name}` with your robot's name, and check the entity IDs against your own.
+[Vacuum Card](https://github.com/denysdovhan/vacuum-card) by Denys Dovhan shows the robot, its clean and its controls in one card. Install it from the Home Assistant Marketplace (HACS on older versions), then add a manual card. Replace `{robot_name}` with your robot's name, and check the entity IDs against your own.
 
 ```yaml
 type: custom:vacuum-card
@@ -307,12 +307,12 @@ The card shows the same buttons for every vacuum. With a Dolphin robot:
 | Pause, Stop | Both end the clean. The robot can't resume one |
 | Dock | Runs Pickup, which brings the robot to the pool wall |
 | Continue | Shows during Pickup, and sends Pickup again |
-| Locate | Does nothing, as the robot has no way to signal where it is |
-| Fan speed menu | Starts a clean in the mode you choose |
+| Locate | Shows an error, as the robot has no way to signal where it is |
+| Fan speed menu | Starts a clean in the mode you choose, or runs Pickup. Choosing the current mode does nothing |
 
 ### Robot Picture
 
-Copy the icons from [`www`](www) into your Home Assistant `config/www` folder. The Vacuum Card example uses one of them.
+Copy the icons from [`www`](www) into your Home Assistant `config/www` folder. If you had to create that folder, restart Home Assistant. The Vacuum Card example uses one of the icons.
 
 ## Troubleshooting
 
