@@ -131,6 +131,7 @@ from ..common.consts import (
     UPDATE_WS_INTERVAL,
 )
 from ..common.joystick_direction import JoystickDirection
+from ..common.power_supply_state import RUNNING_STATES
 from ..models.system_details import SystemDetails
 from .aws_client import AWSClient
 from .config_manager import ConfigManager
@@ -914,7 +915,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         activity = self._system_details.activity
 
         result = {
-            ATTR_STATE: state,
+            ATTR_IS_ON: state,
             ATTR_ATTRIBUTES: {ATTR_ACTIVITY: activity},
             ATTR_ACTIONS: {
                 SERVICE_SEND_COMMAND: self._set_joystick_mode,
@@ -1237,31 +1238,23 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
     async def _exit_joystick_mode(self, _entity_description: EntityDescription):
         _LOGGER.debug("Exit joystick mode")
 
-        if self._system_details.is_manual_mode:
+        # A running robot may be in manual mode without us knowing, after a restart
+        # or a lost command, so tell it to leave whatever the remote shows
+        if self._system_details.power_unit_state in RUNNING_STATES:
             self._aws_client.exit_joystick_mode()
-
-        else:
-            _LOGGER.error(
-                "Robot cannot exit from joystick mode, "
-                f"Manual Mode: {self._system_details.is_manual_mode}, "
-                f"State: {self._system_details.vacuum_state}"
-            )
 
     async def _set_joystick_mode(
         self, _entity_description: EntityDescription, activity: str
     ):
         _LOGGER.debug("Set joystick mode")
 
-        if self._system_details.is_active or self._system_details.is_manual_mode:
-            direction = JoystickDirection(activity)
-
-            self._aws_client.set_joystick_mode(direction)
-
-        else:
-            _LOGGER.error(
-                "Robot cannot be set to joystick mode, "
-                f"State: {self._system_details.vacuum_state}"
+        if not (self._system_details.is_active or self._system_details.is_manual_mode):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="manual_control_needs_running",
             )
+
+        self._aws_client.set_joystick_mode(JoystickDirection(activity))
 
     def _set_system_status_details(self):
         updated = self._system_details.update(self.aws_data)
