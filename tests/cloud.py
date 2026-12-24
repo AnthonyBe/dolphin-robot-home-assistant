@@ -70,6 +70,7 @@ SHADOW = {
 }
 
 CLEANING = {"systemState": {"pwsState": "on", "robotState": "scanning"}}
+DOCKED = {"systemState": {"pwsState": "holdWeekly", "robotState": "notConnected"}}
 
 
 def _done(result: Any = None) -> Future:

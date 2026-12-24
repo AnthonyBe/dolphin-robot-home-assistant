@@ -101,6 +101,7 @@ from ..common.consts import (
     DATA_SECTION_SYSTEM_STATE,
     DATA_SECTION_VERSIONS,
     DATA_SECTION_WIFI,
+    DATA_SYSTEM_STATE_PWS_STATE,
     DATA_SYSTEM_STATE_ROBOT_TYPE,
     DATA_SYSTEM_STATE_TURN_ON_COUNT,
     DATA_VERSIONS_PWS,
@@ -1243,11 +1244,13 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         _LOGGER.debug(f"Pause vacuum, State: {state}")
 
         # Docked also covers a robot that is programming, and one that was just
-        # started and hasn't reported it yet
+        # started, so read the latest report and allow for one still to come
+        system_state = self.aws_data.get(DATA_SECTION_SYSTEM_STATE, {})
+
         if (
             state != VacuumActivity.DOCKED
-            or self._system_details.power_unit_state in RUNNING_STATES
-            or self._aws_client.is_starting
+            or system_state.get(DATA_SYSTEM_STATE_PWS_STATE) in RUNNING_STATES
+            or self._aws_client.was_just_started
         ):
             self._aws_client.pause()
 

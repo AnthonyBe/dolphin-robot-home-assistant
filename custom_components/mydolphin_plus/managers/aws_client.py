@@ -125,7 +125,7 @@ class AWSClient:
 
             # Clean mode of the last start from Home Assistant, and when it was
             self._started_mode: CleanModes | None = None
-            self._started_at = 0.0
+            self._started_at: float | None = None
 
             self._cancel_manual_mode_timer: CALLBACK_TYPE | None = None
 
@@ -623,10 +623,10 @@ class AWSClient:
         self._started_at = time.monotonic()
 
     @property
-    def is_starting(self) -> bool:
-        """Return whether Home Assistant started a clean the robot hasn't reported."""
+    def was_just_started(self) -> bool:
+        """Return whether Home Assistant started a clean in the last minute."""
         return (
-            self._started_mode is not None
+            self._started_at is not None
             and time.monotonic() - self._started_at
             <= CYCLE_TIME_AFTER_START_TIMEOUT_SECONDS
         )
@@ -648,7 +648,7 @@ class AWSClient:
         clean_mode = self._started_mode
         self._started_mode = None
 
-        if time.monotonic() - self._started_at > CYCLE_TIME_AFTER_START_TIMEOUT_SECONDS:
+        if not self.was_just_started:
             return
 
         cycle_time = self.data.get(DATA_SECTION_CLEANING_MODES, {}).get(clean_mode)

@@ -14,7 +14,7 @@ from pytest_homeassistant_custom_component.common import async_capture_events
 
 from custom_components.mydolphin_plus.common.consts import DOMAIN
 
-from .cloud import CLEANING, SERIAL
+from .cloud import CLEANING, DOCKED, SERIAL
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -281,9 +281,23 @@ async def test_stopping_a_robot_that_shows_docked(
     await _call(hass, action, "vacuum.willy")
     assert cloud.robot.commands == [{"cleaningMode": {"mode": "ultra"}}, off]
 
-    # The start is over, so a second press has nothing to stop
+    # The stop could be lost, so a second press sends it again
     await _call(hass, action, "vacuum.willy")
-    assert len(cloud.robot.commands) == 2
+    assert cloud.robot.commands[2:] == [off]
+
+    # The start is over, so a late report of it sends no cycle time
+    cloud.robot.report({"systemState": {"pwsState": "on", "robotState": "init"}})
+    assert cloud.robot.commands[3:] == []
+
+    # The report has arrived, but the vacuum hasn't refreshed yet
+    await cloud.wait(61)
+    cloud.robot.report(DOCKED)
+    await cloud.wait(3)
+    cloud.robot.commands.clear()
+    cloud.robot.report({"systemState": {"pwsState": "on", "robotState": "init"}})
+    assert hass.states.get("vacuum.willy").state == "docked"
+    await _call(hass, action, "vacuum.willy")
+    assert cloud.robot.commands == [off]
 
     cloud.robot.commands.clear()
     await cloud.report(systemState={"pwsState": "programming"})
