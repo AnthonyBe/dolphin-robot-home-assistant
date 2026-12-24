@@ -174,6 +174,7 @@ sequenceDiagram
 
     Note over User,Broker: vacuum.pause or vacuum.stop
     User->>Coord: _vacuum_pause()
+    Note over Coord: Does nothing while the robot is idle
     Coord->>AWS: pause()
     AWS->>Broker: shadow/update → desired.systemState.pwsState = OFF
 

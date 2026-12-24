@@ -78,7 +78,7 @@ class MyDolphinPlusVacuumEntity(MyDolphinPlusBaseEntity, StateVacuumEntity, ABC)
     async def async_pause(self, **kwargs: Any) -> None:
         await self.async_execute_device_action(SERVICE_PAUSE, self.activity)
 
-    async def async_stop(self, **kwargs: Any) -> None:
+    async def async_stop(self, **_kwargs: Any) -> None:
         """End the clean, as pausing does; the robot can't resume one."""
         await self.async_execute_device_action(SERVICE_STOP, self.activity)
 

@@ -1240,10 +1240,15 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         self._aws_client.set_cleaning_mode(mode)
 
     async def _vacuum_pause(self, _entity_description: EntityDescription, state):
-        is_idle_state = state == VacuumActivity.DOCKED
         _LOGGER.debug(f"Pause vacuum, State: {state}")
 
-        if not is_idle_state:
+        # Docked also covers a robot that is programming, and one that was just
+        # started and hasn't reported it yet
+        if (
+            state != VacuumActivity.DOCKED
+            or self._system_details.power_unit_state in RUNNING_STATES
+            or self._aws_client.is_starting
+        ):
             self._aws_client.pause()
 
     async def _exit_joystick_mode(self, _entity_description: EntityDescription):
