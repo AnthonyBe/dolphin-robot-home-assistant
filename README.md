@@ -1,9 +1,16 @@
 <!-- markdownlint-disable no-inline-html -->
-# dolphin-robot-home-assistant
+# MyDolphin Plus for Home Assistant
 
-Maytronics Dolphin pool robot component for [Home Assistant](https://www.home-assistant.io/), for robots that use the MyDolphin Plus app.
+<!-- ha-marketplace:exclude-start -->
+[![Open in the Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=AnthonyBe&repository=dolphin-robot-home-assistant&category=integration)
+[![Add the integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=mydolphin_plus)
 
-This is a fork of [sh00t2kill/dolphin-robot](https://github.com/sh00t2kill/dolphin-robot), the integration in the default HACS store. It adds fixes and features that haven't reached upstream yet. To use it, add this repository to HACS as a custom repository (see [Installation](#installation)).
+[![Validate](https://github.com/AnthonyBe/dolphin-robot-home-assistant/actions/workflows/validate.yml/badge.svg)](https://github.com/AnthonyBe/dolphin-robot-home-assistant/actions/workflows/validate.yml)
+<!-- ha-marketplace:exclude-end -->
+
+Monitor and control a Maytronics Dolphin pool robot from [Home Assistant](https://www.home-assistant.io/), for robots that use the MyDolphin Plus app.
+
+This is a fork of [sebr/dolphin-robot-home-assistant](https://github.com/sebr/dolphin-robot-home-assistant), itself a fork of [sh00t2kill/dolphin-robot](https://github.com/sh00t2kill/dolphin-robot), the version listed in the Marketplace. It adds fixes and features that haven't reached them yet. If you use one of those now, see [Switching from Another Version](#switching-from-another-version).
 
 <!-- If this integration has been useful to you, please consider chipping in and buying me a coffee! -->
 
@@ -39,19 +46,17 @@ Home Assistant creates two devices: the **robot**, and its **power supply**, whi
 
 ## Installation
 
-Install through the [Home Assistant Community Store (HACS)](https://hacs.xyz/). [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
+<!-- ha-marketplace:exclude-start -->
+### 1. Install from the Marketplace
 
-### 1. Install via HACS
+You need Home Assistant 2026.1 or newer.
 
-This fork isn't in the default HACS store, so add it as a custom repository first. If you don't use HACS, download the latest version from the [releases page](https://github.com/sebr/dolphin-robot-home-assistant/releases), copy `custom_components/mydolphin_plus` into your Home Assistant `config/custom_components` folder, and go to step 2.
+1. Go to **Settings > Marketplace**. It is built in from Home Assistant 2026.11; on older versions, use [HACS](https://hacs.xyz/), which it replaced.
+2. Use the **Open in the Marketplace** button above, or choose **Add from link** and enter `https://github.com/AnthonyBe/dolphin-robot-home-assistant`.
+3. Install **MyDolphin Plus** and restart Home Assistant.
 
-1. Open HACS.
-2. Open the menu (⋮) in the top right and choose **Custom repositories**.
-3. Enter `https://github.com/sebr/dolphin-robot-home-assistant`, choose the **Integration** type, and click **Add**.
-4. Search for `MyDolphin Plus` and download it.
-5. Restart Home Assistant.
-
-The fork and upstream share the `mydolphin_plus` domain, so only one can be installed. If you have the upstream version, remove it in HACS before you download this one. Your MyDolphin Plus entry carries over.
+To install by hand instead, download the latest version from the [releases page](https://github.com/AnthonyBe/dolphin-robot-home-assistant/releases), copy `custom_components/mydolphin_plus` into your Home Assistant `config/custom_components` folder, and restart.
+<!-- ha-marketplace:exclude-end -->
 
 ### 2. Configure via Home Assistant
 
@@ -67,9 +72,21 @@ The integration then keeps itself logged in. You only need a new code if Maytron
 
 Common set-up mistakes:
 
-- Installing the integration in HACS and stopping there. You still need to add it in **Devices & Services**.
+- Installing the integration and stopping there. You still need to add it in **Devices & Services**.
 - Not restarting Home Assistant after installing.
 - Using an email that the MyDolphin Plus app doesn't know. Check that you can sign in to the app with it first.
+
+### Switching from Another Version
+
+The versions from `sebr` and `sh00t2kill` use the same `mydolphin_plus` domain, so only one can be installed. The Marketplace won't uninstall an integration that is still set up.
+
+1. Back up Home Assistant, and check that you can read the email of your MyDolphin Plus account. You need a new login code.
+2. In the Marketplace, open the version you have, choose **Delete and uninstall**, and restart Home Assistant.
+3. Install this version, restart again, and set up MyDolphin Plus.
+
+Home Assistant keeps removed devices and entities for 30 days and restores them when you add the same robot, so entity IDs, areas, names and history should carry over.
+
+If you copied the files in by hand, replace them with this version's and restart. You stay logged in.
 
 ## What to Expect
 

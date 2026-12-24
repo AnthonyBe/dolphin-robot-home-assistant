@@ -744,7 +744,7 @@ automation:
 
 ## Additional Resources
 
-- **Integration GitHub**: https://github.com/sebr/dolphin-robot-home-assistant
+- **Integration GitHub**: https://github.com/AnthonyBe/dolphin-robot-home-assistant
 - **How the integration talks to Maytronics**: [docs/Maytronics](Maytronics/00-overview.md)
 - **Home Assistant Vacuum Documentation**: https://www.home-assistant.io/integrations/vacuum/
 - **Maytronics**: https://www.maytronics.com/

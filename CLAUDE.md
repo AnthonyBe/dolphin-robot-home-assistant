@@ -64,6 +64,7 @@ This is a Home Assistant custom integration for Maytronics Dolphin pool cleaners
 
 - This is a fork of `sebr/dolphin-robot-home-assistant` (remote `upstream`), itself a fork of `sh00t2kill/dolphin-robot`. Work branches from `main` and PRs go back to `main`
 - Keep the `fix/...` branches that have open pull requests on `sebr/dolphin-robot-home-assistant`; deleting one closes its pull request
+- Meet the [Marketplace requirements](https://contributors.home-assistant.io/marketplace/) (formerly HACS). Say Marketplace, except in the names of HACS tools and files. Wrap the parts of the README that only suit GitHub in `ha-marketplace:exclude` markers
 - Versions in `manifest.json` look like `v1.0.26` or `v1.0.26b3`; `scripts/version-bump` and the Release workflow expect that form
 
 ### Testing
