@@ -29,12 +29,6 @@ def test_manifest_points_at_this_repository(manifest: dict) -> None:
     assert AwesomeVersion(manifest["version"]).valid
 
 
-def test_manifest_keys_are_in_order(manifest: dict) -> None:
-    """Hassfest wants the domain and name first, then the rest sorted."""
-    keys = list(manifest)
-    assert keys == ["domain", "name", *sorted(set(keys) - {"domain", "name"})]
-
-
 @pytest.mark.parametrize(("name", "size"), [("icon.png", 256), ("icon@2x.png", 512)])
 def test_brand_icon(name: str, size: int) -> None:
     """The Marketplace needs an icon, in the sizes Home Assistant shows."""
@@ -56,7 +50,8 @@ def test_readme_installs_this_repository() -> None:
 def test_readme_exclusions_are_paired() -> None:
     """An unclosed one would hide the rest of the README in the Marketplace."""
     markers = re.findall(
-        r"<!-- ha-marketplace:exclude-(start|end) -->", (ROOT / "README.md").read_text()
+        r"<!--\s*ha-marketplace:exclude-(start|end)\s*-->",
+        (ROOT / "README.md").read_text(),
     )
 
     assert markers

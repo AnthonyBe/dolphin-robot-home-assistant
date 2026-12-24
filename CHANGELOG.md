@@ -627,4 +627,4 @@ TODO:
 - Create sensors and binary sensors based on data retrieved from the MyDolphin Plus app and cloud
 - Test the solution within HA
 - Add custom component to HACS
-- Update [README.md](README.md) (currently available in [info.md](info.md))
+- Update [README.md](README.md) (currently available in info.md)

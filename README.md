@@ -47,18 +47,20 @@ Home Assistant creates two devices: the **robot**, and its **power supply**, whi
 ## Installation
 
 <!-- ha-marketplace:exclude-start -->
-### 1. Install from the Marketplace
+### Install from the Marketplace
 
 You need Home Assistant 2026.1 or newer.
 
-1. Go to **Settings > Marketplace**. It is built in from Home Assistant 2026.11; on older versions, use [HACS](https://hacs.xyz/), which it replaced.
+1. Go to **Settings > Marketplace**. It is built in from Home Assistant 2026.11.
 2. Use the **Open in the Marketplace** button above, or choose **Add from link** and enter `https://github.com/AnthonyBe/dolphin-robot-home-assistant`.
 3. Install **MyDolphin Plus** and restart Home Assistant.
+
+On older versions, use [HACS](https://hacs.xyz/), which the Marketplace replaced: open the ⋮ menu, choose **Custom repositories**, enter the same link with the type **Integration**, then download MyDolphin Plus and restart.
 
 To install by hand instead, download the latest version from the [releases page](https://github.com/AnthonyBe/dolphin-robot-home-assistant/releases), copy `custom_components/mydolphin_plus` into your Home Assistant `config/custom_components` folder, and restart.
 <!-- ha-marketplace:exclude-end -->
 
-### 2. Configure via Home Assistant
+### Set up in Home Assistant
 
 1. Go to **Settings > Devices & Services**.
 2. Click **+ Add Integration**.
@@ -78,15 +80,19 @@ Common set-up mistakes:
 
 ### Switching from Another Version
 
-The versions from `sebr` and `sh00t2kill` use the same `mydolphin_plus` domain, so only one can be installed. The Marketplace won't uninstall an integration that is still set up.
+The versions from `sebr` and `sh00t2kill` use the same `mydolphin_plus` domain, so only one can be installed. Back up Home Assistant first.
 
-1. Back up Home Assistant, and check that you can read the email of your MyDolphin Plus account. You need a new login code.
-2. In the Marketplace, open the version you have, choose **Delete and uninstall**, and restart Home Assistant.
+**In the Marketplace** (Home Assistant 2026.11 or newer), you set the robot up again, because it won't uninstall an integration that is still set up:
+
+1. Check that you can read the email of your MyDolphin Plus account. You need a new login code.
+2. Open the version you have, choose **Delete and uninstall**, and restart Home Assistant. This deletes the MyDolphin Plus setup with its devices and entities.
 3. Install this version, restart again, and set up MyDolphin Plus.
 
 Home Assistant keeps removed devices and entities for 30 days and restores them when you add the same robot, so entity IDs, areas, names and history should carry over.
 
-If you copied the files in by hand, replace them with this version's and restart. You stay logged in.
+**In HACS** (older versions), remove the version you have, download this one and restart. Don't delete MyDolphin Plus from **Devices & Services**, and your setup stays.
+
+**If you copied the files in by hand**, replace them with this version's and restart. Your setup stays.
 
 ## What to Expect
 
