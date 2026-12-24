@@ -12,9 +12,7 @@ Monitor and control a Maytronics Dolphin pool robot from [Home Assistant](https:
 
 This is a fork of [sebr/dolphin-robot-home-assistant](https://github.com/sebr/dolphin-robot-home-assistant), itself a fork of [sh00t2kill/dolphin-robot](https://github.com/sh00t2kill/dolphin-robot), the version listed in the Marketplace. It adds fixes and features that haven't reached them yet. If you use one of those now, see [Switching from Another Version](#switching-from-another-version).
 
-<!-- If this integration has been useful to you, please consider chipping in and buying me a coffee! -->
-
-<a href="https://www.buymeacoffee.com/sebr" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee"></a>
+<a href="https://www.buymeacoffee.com/AnthonyBe" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/default-orange.png" alt="Buy Me A Coffee" height="28" width="119"></a>
 
 ## Supported Devices
 
