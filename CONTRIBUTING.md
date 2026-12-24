@@ -45,7 +45,7 @@ Run `scripts/lint`, then `uv run python scripts/check.py`, before opening a pull
 | Home Assistant web session, `runtime_data`, native sensor properties, network access only in the managers | pytest: `tests/test_standards.py` |
 | Same version in the manifest, `pyproject.toml` and changelog | `scripts/check.py` |
 | Works on the oldest supported and newest Home Assistant, betas included | CI: both test jobs, on every pull request and weekly |
-| Valid manifest, translations and store metadata | CI: hassfest and HACS validation |
+| Valid manifest, translations and store metadata | CI: hassfest and HACS validation, which runs the Marketplace checks; `tests/test_marketplace.py` |
 | Complete pull request title and description | CI: `scripts/check_pr.py` |
 | Everything CI can't prove | The template's checklists, and both reviews |
 
@@ -59,6 +59,14 @@ Don't change unique IDs, entity IDs, stored config entry data or the minimum Hom
 - Include test details, even when the test is manual.
 - Keep secrets, tokens, account emails, and robot identifiers out of issues, logs, and pull requests.
 - Prefer small, reviewable pull requests over broad refactors.
+
+## Keeping in step with upstream
+
+This is a fork of [sebr/dolphin-robot-home-assistant](https://github.com/sebr/dolphin-robot-home-assistant). To let changes go back:
+
+- Merge its `main` when it changes, in a pull request of its own.
+- Keep each pull request to one change, so it can be offered upstream by itself. Branch from upstream's `main` and cherry-pick it.
+- Leave these behind, as they only suit this fork: the links, code owner and version in `manifest.json`, the link in `consts.py`, the icon, the README's introduction, button and install steps, the issue form links and `tests/test_marketplace.py`.
 
 ## Creating a release
 

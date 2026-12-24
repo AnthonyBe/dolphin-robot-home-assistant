@@ -2,13 +2,15 @@
   "domain": "mydolphin_plus",
   "name": "MyDolphin Plus",
   "after_dependencies": [],
-  "codeowners": ["@sh00t2kill", "@lordlala", "@elad-bar"],
+  "categories": ["water.pools_spas", "appliances_cleaning.cleaning"],
+  "codeowners": ["@AnthonyBe"],
   "config_flow": true,
+  "connectivity": ["cloud"],
   "dependencies": ["http"],
-  "documentation": "https://github.com/sebr/dolphin-robot-home-assistant",
+  "documentation": "https://github.com/AnthonyBe/dolphin-robot-home-assistant",
   "integration_type": "device",
   "iot_class": "cloud_push",
-  "issue_tracker": "https://github.com/sebr/dolphin-robot-home-assistant/issues",
+  "issue_tracker": "https://github.com/AnthonyBe/dolphin-robot-home-assistant/issues",
   "requirements": ["awsiotsdk"],
   "version": "v1.2.0"
 }

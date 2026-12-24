@@ -14,6 +14,7 @@
 - The vacuum supports Stop, which ends the clean as Pause does. Cards that always show a Stop button, such as Vacuum Card, got an error from it
 - The README explains how to set up Vacuum Card
 - Pause works in the few seconds after a start, before the vacuum shows it, and while the power supply is programming. It did nothing then, so the robot went on cleaning
+- Ready to install from the Marketplace: the integration has its own icon, says which categories it belongs to, and sends help links and bug reports to this repository
 
 ## v1.2.0
 
@@ -626,4 +627,4 @@ TODO:
 - Create sensors and binary sensors based on data retrieved from the MyDolphin Plus app and cloud
 - Test the solution within HA
 - Add custom component to HACS
-- Update [README.md](README.md) (currently available in [info.md](info.md))
+- Update [README.md](README.md) (currently available in info.md)

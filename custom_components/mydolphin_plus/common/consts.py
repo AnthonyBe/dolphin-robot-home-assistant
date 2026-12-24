@@ -9,7 +9,9 @@ DOMAIN = "mydolphin_plus"
 LEGACY_KEY_FILE = f"{DOMAIN}.key"
 CONFIGURATION_FILE = f"{DOMAIN}.config.json"
 
-INVALID_TOKEN_SECTION = "https://github.com/sh00t2kill/dolphin-robot#invalid-token"
+INVALID_TOKEN_SECTION = (
+    "https://github.com/AnthonyBe/dolphin-robot-home-assistant#signed-out"
+)
 
 CONF_TITLE = "title"
 CONF_OTP = "otp"
