@@ -14,6 +14,7 @@ from homeassistant.components.vacuum import (
     SERVICE_RETURN_TO_BASE,
     SERVICE_SET_FAN_SPEED,
     SERVICE_START,
+    SERVICE_STOP,
     VacuumActivity,
 )
 from homeassistant.config_entries import ConfigEntry
@@ -912,6 +913,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             ATTR_ACTIONS: {
                 SERVICE_START: self._vacuum_start,
                 SERVICE_PAUSE: self._vacuum_pause,
+                SERVICE_STOP: self._vacuum_pause,
                 SERVICE_SET_FAN_SPEED: self._set_cleaning_mode,
                 SERVICE_RETURN_TO_BASE: self._pickup,
             },

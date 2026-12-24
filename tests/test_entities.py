@@ -255,15 +255,16 @@ async def test_unchanged_fan_speed_sends_nothing(
     assert cloud.robot.commands == []
 
 
-async def test_pause(hass: HomeAssistant, cloud: Cloud) -> None:
-    """Pausing turns a cleaning robot off, and leaves a docked one alone."""
+@pytest.mark.parametrize("action", ["vacuum.pause", "vacuum.stop"])
+async def test_pause_and_stop(hass: HomeAssistant, cloud: Cloud, action: str) -> None:
+    """Both turn a cleaning robot off, and leave a docked one alone."""
     await cloud.set_up()
 
-    await _call(hass, "vacuum.pause", "vacuum.willy")
+    await _call(hass, action, "vacuum.willy")
     assert cloud.robot.commands == []
 
     await cloud.report(**CLEANING)
-    await _call(hass, "vacuum.pause", "vacuum.willy")
+    await _call(hass, action, "vacuum.willy")
     assert cloud.robot.commands == [{"systemState": {"pwsState": "off"}}]
 
 
@@ -429,7 +430,7 @@ async def test_manual_mode_times_out_with_the_robot(
     assert len(cloud.robot.commands) == 2
 
 
-async def test_driving_again_after_the_timeout(
+async def test_remote_drives_while_programming(
     hass: HomeAssistant, cloud: Cloud
 ) -> None:
     """The vacuum shows docked while programming, but the robot still runs."""

@@ -29,7 +29,7 @@ When the power supply loses its connection to the Maytronics cloud, every entity
 
 | Entity                                     | Type     | Functionality                                                                                                                                                                                                                                              |
 | ------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [**{Robot Name}**](#vacuum-entity-details) | `vacuum` | Main robot control:<br/>• **Start** - Start a clean in the current mode<br/>• **Pause** - Stop the clean<br/>• **Return to Base** - Run Pickup<br/>• **Set Fan Speed** - Start a clean in another mode<br/>• Shows the state: docked, cleaning, returning or error |
+| [**{Robot Name}**](#vacuum-entity-details) | `vacuum` | Main robot control:<br/>• **Start** - Start a clean in the current mode<br/>• **Pause** / **Stop** - End the clean<br/>• **Return to Base** - Run Pickup<br/>• **Set Fan Speed** - Start a clean in another mode<br/>• Shows the state: docked, cleaning, returning or error |
 
 ---
 
@@ -165,12 +165,13 @@ Home Assistant shows configuration and diagnostic entities in their own sections
 | ------------- | ------------------------------------------- |
 | **Entity ID** | `vacuum.{robot_name}`                       |
 | **Platform**  | Vacuum                                      |
-| **Features**  | Start, Pause, Return to Base, Set Fan Speed |
+| **Features**  | Start, Pause, Stop, Return to Base, Set Fan Speed |
 
 #### Functionality
 
 - **Start** (`vacuum.start`) - Start a clean in the current mode. Within a minute of the start, when the robot starts up, the integration sets the cycle time to the robot's own time for that mode. Otherwise the robot would reuse the time of its last clean.
 - **Pause** (`vacuum.pause`) - Turn the power supply off, which ends the clean. It does nothing while the robot is docked.
+- **Stop** (`vacuum.stop`) - The same as Pause.
 - **Return to Base** (`vacuum.return_to_base`) - Run Pickup, which brings the robot to the pool wall so you can lift it out.
 - **Set Fan Speed** (`vacuum.set_fan_speed`) - Start a clean in another mode, or run Pickup. The robot can't change mode without starting, and choosing the current mode does nothing. The list holds the modes the robot supports, as the MyDolphin app shows them, plus Pickup. If Maytronics doesn't say which modes the robot supports, the list holds all of them:
   - `all` - Regular

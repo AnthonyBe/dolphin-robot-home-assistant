@@ -7,6 +7,7 @@ from homeassistant.components.vacuum import (
     SERVICE_RETURN_TO_BASE,
     SERVICE_SET_FAN_SPEED,
     SERVICE_START,
+    SERVICE_STOP,
     StateVacuumEntity,
     VacuumActivity,
 )
@@ -76,6 +77,10 @@ class MyDolphinPlusVacuumEntity(MyDolphinPlusBaseEntity, StateVacuumEntity, ABC)
 
     async def async_pause(self, **kwargs: Any) -> None:
         await self.async_execute_device_action(SERVICE_PAUSE, self.activity)
+
+    async def async_stop(self, **kwargs: Any) -> None:
+        """End the clean, as pausing does; the robot can't resume one."""
+        await self.async_execute_device_action(SERVICE_STOP, self.activity)
 
     def update_component(self, data):
         """Fetch new state parameters for the sensor."""
