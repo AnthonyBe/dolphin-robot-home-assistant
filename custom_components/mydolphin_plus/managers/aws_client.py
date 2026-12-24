@@ -14,8 +14,9 @@ import aiofiles
 from awscrt import auth, mqtt
 from awsiot import mqtt_connection_builder
 from homeassistant.const import CONF_MODE
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import dispatcher_send
+from homeassistant.helpers.event import async_call_later
 
 from ..common.clean_modes import CleanModes
 from ..common.connection_callbacks import ConnectionCallbacks
@@ -71,6 +72,7 @@ from ..common.consts import (
     DYNAMIC_TYPE,
     DYNAMIC_TYPE_PWS_REQUEST,
     LED_MODE_BLINKING,
+    MANUAL_MODE_TIMEOUT_SECONDS,
     MQTT_MESSAGE_ENCODING,
     SIGNAL_AWS_CLIENT_STATUS,
     TOPIC_CALLBACK_ACCEPTED,
@@ -125,6 +127,8 @@ class AWSClient:
             self._started_mode: CleanModes | None = None
             self._started_at = 0.0
 
+            self._cancel_manual_mode_timer: CALLBACK_TYPE | None = None
+
             self._status = None
 
             self._is_closed = False
@@ -177,6 +181,7 @@ class AWSClient:
     async def close(self) -> None:
         """Disconnect for good, even if a connection is still being made."""
         self._is_closed = True
+        self._stop_manual_mode_timer()
 
         await self.terminate()
 
@@ -504,10 +509,38 @@ class AWSClient:
         remote_control_mode = details.get(DYNAMIC_CONTENT_REMOTE_CONTROL_MODE)
 
         if direction is not None:
-            self.data[DATA_SECTION_ACTIVITY] = direction
+            self._set_manual_activity(direction)
 
         if remote_control_mode == ATTR_REMOTE_CONTROL_MODE_EXIT:
-            self.data[DATA_SECTION_ACTIVITY] = None
+            self._set_manual_activity(None)
+
+    def _set_manual_activity(self, direction: str | None) -> None:
+        # Messages arrive on another thread. Changing the activity and its timer
+        # together on the event loop stops an old timer ending a new command
+        self._loop.call_soon_threadsafe(self._async_set_manual_activity, direction)
+
+    @callback
+    def _async_set_manual_activity(self, direction: str | None) -> None:
+        self._stop_manual_mode_timer()
+        self.data[DATA_SECTION_ACTIVITY] = direction
+
+        if direction is not None and not self._is_closed:
+            self._cancel_manual_mode_timer = async_call_later(
+                self._hass, MANUAL_MODE_TIMEOUT_SECONDS, self._async_end_manual_mode
+            )
+
+    @callback
+    def _async_end_manual_mode(self, _now: datetime) -> None:
+        """Leave manual mode when the robot does, as it doesn't report it."""
+        self._cancel_manual_mode_timer = None
+        self.data[DATA_SECTION_ACTIVITY] = None
+        self._on_data_update_callback()
+
+    @callback
+    def _stop_manual_mode_timer(self) -> None:
+        if self._cancel_manual_mode_timer is not None:
+            self._cancel_manual_mode_timer()
+            self._cancel_manual_mode_timer = None
 
     def _leave_manual_mode_when_stopped(self) -> None:
         """Forget manual mode once the robot stops, as nothing reports leaving it."""
@@ -515,7 +548,7 @@ class AWSClient:
         pws_state = system_state.get(DATA_SYSTEM_STATE_PWS_STATE)
 
         if pws_state is not None and pws_state not in RUNNING_STATES:
-            self.data[DATA_SECTION_ACTIVITY] = None
+            self._set_manual_activity(None)
 
     def _send_desired_command(self, payload: dict | None):
         data = {DATA_ROOT_STATE: {DATA_STATE_DESIRED: payload}}

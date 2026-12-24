@@ -141,6 +141,9 @@ REFRESH_COOLDOWN_SECONDS = 1.0
 # How long a start from Home Assistant waits for the robot to start up
 # before it gives up sending the clean mode's cycle time
 CYCLE_TIME_AFTER_START_TIMEOUT_SECONDS = 60
+
+# The robot leaves manual mode by itself this long after the last joystick command
+MANUAL_MODE_TIMEOUT_SECONDS = 10
 API_RECONNECT_INTERVAL = timedelta(minutes=1)
 WS_RECONNECT_INTERVAL = timedelta(minutes=1)
 

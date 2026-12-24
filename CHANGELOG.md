@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The manual control `remote` now shows whether the robot is in manual mode. It was always `unknown`, and turning it off never told the robot to leave manual mode. It goes back to `off` when the robot stops
+- The manual control `remote` now shows whether the robot is in manual mode. It was always `unknown`, and turning it off never told the robot to leave manual mode. It goes back to `off` when the robot stops, or 10 seconds after the last command, which is when the robot leaves manual mode by itself
 - Using the manual control while the robot isn't running shows an error that says to start it first. Before, only the log showed it
 - The manual control `remote` is now called Manual Control, so it can't be mistaken for the vacuum, which has the same name. Existing entity IDs don't change; new installs in English get `remote.{robot_name}_manual_control`
 - Home Assistant raises a repair when the robot's power supply has been offline for 24 hours. The robot keeps cleaning on its own schedule while it's offline, so this was easy to miss. The repair clears itself once the robot is back. The 24 hours start when Home Assistant first sees the robot offline, and restarting doesn't reset them

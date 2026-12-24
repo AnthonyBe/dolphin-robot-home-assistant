@@ -291,20 +291,20 @@ async def test_remote_drives_a_cleaning_robot(
     assert hass.states.get(remote).state == "off"
 
     await _call(hass, "remote.turn_on", remote)
-    await cloud.settle()
+    await cloud.wait(3)
     assert hass.states.get(remote).state == "on"
     assert hass.states.get(remote).attributes["current_activity"] == "stop"
 
     await _call(hass, "remote.send_command", remote, command=["left", "stop"])
     await _call(hass, "remote.turn_on", remote, activity="forward")
-    await cloud.settle()
+    await cloud.wait(3)
     state = hass.states.get(remote)
     assert state.state == "on"
     assert state.attributes["current_activity"] == "forward"
     assert state.attributes["activity"] == "forward"
 
     await _call(hass, "remote.turn_off", remote)
-    await cloud.settle()
+    await cloud.wait(3)
     assert hass.states.get(remote).state == "off"
     assert hass.states.get(remote).attributes["current_activity"] is None
 
@@ -367,11 +367,11 @@ async def test_remote_reads_either_message_shape(
     await cloud.report(**CLEANING)
 
     cloud.robot.report_dynamic({"type": "pwsRequest", "direction": "left"})
-    await cloud.settle()
+    await cloud.wait(3)
     assert hass.states.get(_remote(hass)).state == "on"
 
     cloud.robot.report_dynamic({"type": "pwsRequest", "rcMode": "exit"})
-    await cloud.settle()
+    await cloud.wait(3)
     assert hass.states.get(_remote(hass)).state == "off"
 
 
@@ -385,18 +385,64 @@ async def test_stopping_the_robot_ends_manual_mode(
     await _call(hass, "remote.turn_on", remote, activity="forward")
 
     # Reports while it runs leave it alone
-    await cloud.report(debug={"WIFI_RSSI": -50})
-    assert hass.states.get(remote).state == "on"
-    await cloud.report(systemState={"pwsState": "programming"})
-    assert hass.states.get(remote).state == "on"
+    for report in (
+        {"debug": {"WIFI_RSSI": -50}},
+        {"systemState": {"pwsState": "programming"}},
+    ):
+        cloud.robot.report(report)
+        await cloud.wait(2)
+        assert hass.states.get(remote).state == "on"
 
-    await cloud.report(
-        systemState={"pwsState": "holdWeekly", "robotState": "notConnected"}
+    cloud.robot.report(
+        {"systemState": {"pwsState": "holdWeekly", "robotState": "notConnected"}}
     )
+    await cloud.wait(3)
     assert hass.states.get(remote).state == "off"
 
-    await cloud.report(**CLEANING)
+    cloud.robot.report(CLEANING)
+    await cloud.wait(3)
     assert hass.states.get(remote).state == "off"
+
+
+@pytest.mark.parametrize("activity", ["stop", "left"])
+async def test_manual_mode_times_out_with_the_robot(
+    hass: HomeAssistant, cloud: Cloud, activity: str
+) -> None:
+    """The robot leaves manual mode 10 seconds after the last command."""
+    await cloud.set_up()
+    await cloud.report(**CLEANING)
+    remote = _remote(hass)
+
+    await _call(hass, "remote.turn_on", remote, activity="forward")
+    await cloud.wait(8)
+
+    # A new command starts the 10 seconds again
+    await _call(hass, "remote.turn_on", remote, activity=activity)
+    await cloud.wait(9)
+    assert hass.states.get(remote).state == "on"
+
+    await cloud.wait(4)
+    assert hass.states.get(remote).state == "off"
+    assert hass.states.get(remote).attributes["current_activity"] is None
+
+    # Nothing is sent, as the robot has already left it
+    assert len(cloud.robot.commands) == 2
+
+
+async def test_unloading_stops_the_manual_mode_timer(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """No timer is left behind, which Home Assistant's test tools check for."""
+    await cloud.set_up()
+    await cloud.report(**CLEANING)
+    await _call(hass, "remote.turn_on", _remote(hass), activity="forward")
+    await hass.async_block_till_done()
+    client = cloud.robot.client
+    assert client._cancel_manual_mode_timer is not None
+
+    assert await hass.config_entries.async_unload(cloud.entry.entry_id)
+
+    assert client._cancel_manual_mode_timer is None
 
 
 async def test_remote_refuses_a_docked_robot(hass: HomeAssistant, cloud: Cloud) -> None:
