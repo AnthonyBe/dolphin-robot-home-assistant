@@ -86,7 +86,7 @@ The versions from `sebr` and `sh00t2kill` use the same `mydolphin_plus` domain, 
 2. Open the version you have, choose **Delete and uninstall**, and restart Home Assistant. This deletes the MyDolphin Plus setup with its devices and entities.
 3. Install this version, restart again, and set up MyDolphin Plus.
 
-Home Assistant keeps removed devices and entities for 30 days and restores them when you add the same robot, so entity IDs, areas, names and history should carry over.
+Home Assistant keeps removed devices and entities for 30 days and restores them when you add the same robot, so entity IDs, areas, names and history should carry over. While you switch, keep Home Assistant in the same language and don't rename the robot in the MyDolphin Plus app, because unique IDs are built from those names. Afterwards, check your automations and dashboards.
 
 **In HACS** (older versions), remove the version you have, download this one and restart. Don't delete MyDolphin Plus from **Devices & Services**, and your setup stays.
 

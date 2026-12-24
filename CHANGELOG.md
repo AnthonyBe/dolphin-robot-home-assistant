@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.3.0
 
 - The manual control `remote` now shows whether the robot is in manual mode. It was always `unknown`, and turning it off never told the robot to leave manual mode. It goes back to `off` when the robot stops, or 10 seconds after the last command, which is when the robot leaves manual mode by itself
 - Using the manual control while the robot isn't running shows an error that says to start it first. Before, only the log showed it
