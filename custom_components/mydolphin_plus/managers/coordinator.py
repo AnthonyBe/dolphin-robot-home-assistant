@@ -1257,7 +1257,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
     ):
         _LOGGER.debug("Set joystick mode")
 
-        if not (self._system_details.is_active or self._system_details.is_manual_mode):
+        if self._system_details.power_unit_state not in RUNNING_STATES:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="manual_control_needs_running",

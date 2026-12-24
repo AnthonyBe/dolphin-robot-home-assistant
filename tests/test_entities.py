@@ -429,6 +429,32 @@ async def test_manual_mode_times_out_with_the_robot(
     assert len(cloud.robot.commands) == 2
 
 
+async def test_driving_again_after_the_timeout(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """The vacuum shows docked while programming, but the robot still runs."""
+    await cloud.set_up()
+    await cloud.report(systemState={"pwsState": "programming"})
+
+    await _call(hass, "remote.turn_on", _remote(hass), activity="left")
+
+    assert cloud.robot.commands[-1]["content"]["direction"] == "left"
+
+
+async def test_a_command_during_unloading_starts_no_timer(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """A message can still arrive while the connection closes."""
+    await cloud.set_up()
+    client = cloud.robot.client
+
+    cloud.robot.report_dynamic({"type": "pwsRequest", "direction": "left"})
+    client._is_closed = True
+    await hass.async_block_till_done()
+
+    assert client._cancel_manual_mode_timer is None
+
+
 async def test_unloading_stops_the_manual_mode_timer(
     hass: HomeAssistant, cloud: Cloud
 ) -> None:

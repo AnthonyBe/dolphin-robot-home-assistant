@@ -10,10 +10,11 @@ All of this is in `managers/coordinator.py`.
 | ---------------- | -------------------------------------------- | ------------------------------------------------------------------------------ |
 | MQTT message     | Within 1 second of the first message         | `_on_mqtt_data_update()` starts the debouncer, unless it is already waiting    |
 | MQTT message     | At once, if the last refresh was 5+ seconds ago | `_on_mqtt_data_update()` skips the debouncer                                |
+| Manual mode ends | 10 seconds after the last joystick command   | `_async_end_manual_mode()` in `managers/aws_client.py`, treated like a message |
 | Command          | At once                                      | `async_execute_device_action()` in `common/base_entity.py`                     |
 | Scheduled update | Every 30 seconds                             | `update_interval`; it also asks the robot for its full state                   |
 
-The first three call `async_request_refresh()`, which has a cooldown of its own.
+All but the last call `async_request_refresh()`, which has a cooldown of its own.
 
 ## The Two Waits
 
