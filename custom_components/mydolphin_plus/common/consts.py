@@ -136,6 +136,7 @@ DEFAULT_TIME_PART = 255
 
 UPDATE_API_INTERVAL = timedelta(hours=1)
 UPDATE_WS_INTERVAL = timedelta(seconds=30)
+REFRESH_COOLDOWN_SECONDS = 1.0
 
 # How long a start from Home Assistant waits for the robot to start up
 # before it gives up sending the clean mode's cycle time

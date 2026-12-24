@@ -124,6 +124,7 @@ from ..common.consts import (
     MANUFACTURER,
     PLATFORMS,
     RECONNECT_BACKOFF_MAX,
+    REFRESH_COOLDOWN_SECONDS,
     ROBOT_OFFLINE_ALERT_AFTER,
     SIGNAL_API_STATUS,
     SIGNAL_AWS_CLIENT_STATUS,
@@ -177,6 +178,14 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             name=config_manager.name,
             update_interval=UPDATE_WS_INTERVAL,
             update_method=self._async_update_data,
+            # Each command refreshes at once, before the robot has reacted. With
+            # Home Assistant's 10 second cooldown, its report then had to wait
+            request_refresh_debouncer=Debouncer(
+                hass,
+                _LOGGER,
+                cooldown=REFRESH_COOLDOWN_SECONDS,
+                immediate=True,
+            ),
         )
 
         self._api = RestAPI(hass, config_manager)
