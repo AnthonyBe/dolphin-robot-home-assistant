@@ -29,7 +29,7 @@ When the power supply loses its connection to the Maytronics cloud, every entity
 
 | Entity                                     | Type     | Functionality                                                                                                                                                                                                                                              |
 | ------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [**{Robot Name}**](#vacuum-entity-details) | `vacuum` | Main robot control:<br/>• **Start** - Start a clean in the current mode<br/>• **Pause** - Stop the clean<br/>• **Return to Base** - Run Pickup<br/>• **Set Fan Speed** - Choose the clean mode<br/>• Shows the state: docked, cleaning, returning or error |
+| [**{Robot Name}**](#vacuum-entity-details) | `vacuum` | Main robot control:<br/>• **Start** - Start a clean in the current mode<br/>• **Pause** - Stop the clean<br/>• **Return to Base** - Run Pickup<br/>• **Set Fan Speed** - Start a clean in another mode<br/>• Shows the state: docked, cleaning, returning or error |
 
 ---
 
@@ -172,7 +172,7 @@ Home Assistant shows configuration and diagnostic entities in their own sections
 - **Start** (`vacuum.start`) - Start a clean in the current mode. Within a minute of the start, when the robot starts up, the integration sets the cycle time to the robot's own time for that mode. Otherwise the robot would reuse the time of its last clean.
 - **Pause** (`vacuum.pause`) - Turn the power supply off, which ends the clean. It does nothing while the robot is docked.
 - **Return to Base** (`vacuum.return_to_base`) - Run Pickup, which brings the robot to the pool wall so you can lift it out.
-- **Set Fan Speed** (`vacuum.set_fan_speed`) - Choose the clean mode. The list holds the modes the robot supports, as the MyDolphin app shows them, plus Pickup. If Maytronics doesn't say which modes the robot supports, the list holds all of them:
+- **Set Fan Speed** (`vacuum.set_fan_speed`) - Start a clean in another mode, or run Pickup. The robot can't change mode without starting, and choosing the current mode does nothing. The list holds the modes the robot supports, as the MyDolphin app shows them, plus Pickup. If Maytronics doesn't say which modes the robot supports, the list holds all of them:
   - `all` - Regular
   - `short` - Fast mode
   - `floor` - Floor only
@@ -596,14 +596,11 @@ service: vacuum.start
 target:
   entity_id: vacuum.my_dolphin
 
-# Choose Floor only, then start
+# Start a clean in Floor only. This does nothing if Floor only is already the
+# current mode; use vacuum.start for that
 service: vacuum.set_fan_speed
 data:
   fan_speed: floor
-target:
-  entity_id: vacuum.my_dolphin
-
-service: vacuum.start
 target:
   entity_id: vacuum.my_dolphin
 ```
@@ -672,14 +669,22 @@ automation:
         entity_id: binary_sensor.my_dolphin_aws_broker
         state: "on"
     action:
-      - service: vacuum.set_fan_speed
-        data:
-          fan_speed: all # Regular
-        target:
-          entity_id: vacuum.my_dolphin
-      - service: vacuum.start
-        target:
-          entity_id: vacuum.my_dolphin
+      # Choosing another mode starts the clean, so only press start in the current one
+      - if:
+          - condition: state
+            entity_id: vacuum.my_dolphin
+            attribute: fan_speed
+            state: all # Regular
+        then:
+          - service: vacuum.start
+            target:
+              entity_id: vacuum.my_dolphin
+        else:
+          - service: vacuum.set_fan_speed
+            data:
+              fan_speed: all
+            target:
+              entity_id: vacuum.my_dolphin
 ```
 
 #### Filter Alert

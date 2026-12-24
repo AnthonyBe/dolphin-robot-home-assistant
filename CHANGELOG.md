@@ -10,6 +10,7 @@
 - Changes show sooner, such as Docked after you press Pause. Home Assistant could hold back the robot's report for 10 seconds after a command; now it shows about 2 seconds after the report arrives
 - Unloading or reloading the integration while it logs in, connects or waits to reconnect no longer leaves a second connection running in the background
 - The integration can be reloaded, disabled or removed while Home Assistant is still starting. This could fail with `Config entry was never loaded!`
+- The README has a new section, What to Expect, about behaviour that looks like a fault but isn't, such as a clean starting when you choose a mode. The examples that chose a mode and then pressed start are corrected, as start could send the old mode
 
 ## v1.2.0
 

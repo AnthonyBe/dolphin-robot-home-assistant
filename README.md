@@ -21,6 +21,7 @@ It talks to the same Maytronics cloud as the app, so it needs a MyDolphin Plus a
 The following robots have been tested with this fork. As an unofficial project that Maytronics doesn't support, it can't promise to keep working with current or future robots.
 
 - Dolphin Premium 2000 (robot type S4)
+- Dolphin Aquawize AW6 (robot type Q7)
 
 M700 robots also get a water temperature sensor.
 
@@ -70,6 +71,28 @@ Common set-up mistakes:
 - Not restarting Home Assistant after installing.
 - Using an email that the MyDolphin Plus app doesn't know. Check that you can sign in to the app with it first.
 
+## What to Expect
+
+These look like faults, but they are how the robot and the Maytronics cloud work. They were seen on a Dolphin Aquawize AW6, so other models may differ.
+
+### Starting and stopping
+
+- **Choosing a clean mode starts a clean.** Home Assistant calls the mode the vacuum's fan speed. The robot has one command for both. While it is idle, choosing a different mode is enough, so don't press Start as well. Choosing the mode that is already selected does nothing; press Start for that.
+- **Pause shows as Docked, not Paused.** Pausing turns the robot off at its power supply, which ends the clean. Start begins a new clean with the full time, not the rest of the old one, and the cycle count goes up.
+- **Docked usually means idle.** It doesn't say where the robot is in the pool.
+- **Turning the power supply back on can start a clean.** If a smart plug or timer cuts its power, the robot may start cleaning when the power returns, whatever its schedule says.
+
+### Sensors
+
+- **Filter Status starts again with each clean.** It reads Not available for about the first 3 minutes, then Empty, and rises as the filter fills. A clean shorter than that ends without a reading.
+- **Robot Status reads Disconnected between cleans.** The power supply turns the robot off when it isn't cleaning. The Power Supply Connection sensor shows whether the power supply is online.
+- **Status reads Idle (Weekly) between cleans** when the robot has a weekly schedule in the MyDolphin Plus app.
+
+### Connection
+
+- **The robot keeps cleaning while it is offline.** Its schedule runs in the power supply, so a lost Wi-Fi connection doesn't stop it. Home Assistant shows its entities as unavailable until it reconnects, apart from the two connection sensors.
+- **Reloading soon after a restart logs a warning** that the token fetch is rate limited. The integration tries anyway and normally connects.
+
 ## Vacuum Entity
 
 The robot's **vacuum** entity starts and pauses a clean. **Return to base** runs Pickup, which brings the robot to the pool wall so you can lift it out.
@@ -77,6 +100,8 @@ The robot's **vacuum** entity starts and pauses a clean. **Return to base** runs
 ### Clean Modes
 
 The vacuum's fan speed is the clean mode. The list holds the modes your robot supports, as the MyDolphin Plus app shows them, plus Pickup. The integration reads them from Maytronics at startup. If it can't, it lists every mode.
+
+Choosing a different mode starts a clean in that mode, and Pickup brings the robot to the pool wall. See [What to Expect](#what-to-expect).
 
 | Mode     | App name      |
 | -------- | ------------- |
