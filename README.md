@@ -303,10 +303,10 @@ The card shows the same buttons for every vacuum. With a Dolphin robot:
 
 | Button | What it does |
 | --- | --- |
-| Start | Starts a clean in the current mode |
+| Start | Starts a clean in the last mode used. If that was Pickup, choose a mode instead |
 | Pause, Stop | Both end the clean. The robot can't resume one |
 | Dock | Runs Pickup, which brings the robot to the pool wall |
-| Continue | Shows during Pickup, and starts a clean in the current mode |
+| Continue | Shows during Pickup, and sends Pickup again |
 | Locate | Does nothing, as the robot has no way to signal where it is |
 | Fan speed menu | Starts a clean in the mode you choose |
 
