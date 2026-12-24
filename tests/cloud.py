@@ -218,6 +218,13 @@ class Cloud:
         async_fire_time_changed(self.hass)
         await self.hass.async_block_till_done()
 
+    async def wait(self, seconds: int) -> None:
+        """Let time pass a second at a time, with every timer that falls due."""
+        for _ in range(seconds):
+            self.freezer.tick(timedelta(seconds=1))
+            async_fire_time_changed(self.hass)
+            await self.hass.async_block_till_done()
+
     async def report(self, **sections: Any) -> None:
         """Change sections of the shadow and let the integration see it."""
         for name, values in sections.items():

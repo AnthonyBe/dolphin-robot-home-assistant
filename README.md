@@ -82,6 +82,11 @@ These look like faults, but they are how the robot and the Maytronics cloud work
 - **Docked usually means idle.** It doesn't say where the robot is in the pool.
 - **Turning the power supply back on can start a clean.** If a smart plug or timer cuts its power, the robot may start cleaning when the power returns, whatever its schedule says.
 
+### Manual control
+
+- **Manual Control turns itself off after 10 seconds without a command.** The robot leaves manual mode by itself, and its light changes from green to blue.
+- **Cleaning takes another 10 seconds or so to start again** after manual mode ends, whether you turned it off or it timed out.
+
 ### Sensors
 
 - **Filter Status starts again with each clean.** It reads Not available for about the first 3 minutes, then Empty, and rises as the filter fills. A clean shorter than that ends without a reading.
@@ -189,7 +194,9 @@ An **LED** `light` turns the robot's LED on and off, and an **LED mode** `select
 
 ### Manual Drive
 
-A **manual control** `remote` drives the robot by hand. It only works while the robot is running, so start a clean with the vacuum first. Turn it on to start manual mode, choose an activity to move, and turn it off to leave manual mode. Its state is `on` during manual mode, and goes back to `off` when the robot stops.
+A **manual control** `remote` drives the robot by hand. It only works while the robot is running, so start a clean with the vacuum first. Turn it on to start manual mode, choose an activity to move, and turn it off to leave manual mode. Its state is `on` during manual mode.
+
+The robot leaves manual mode by itself 10 seconds after the last command, even while it is moving, and the state goes back to `off`. To keep driving, send the direction again within 10 seconds.
 
 Activities: `stop`, `forward`, `backward`, `left`, `right`.
 

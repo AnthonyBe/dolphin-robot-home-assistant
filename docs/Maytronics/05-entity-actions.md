@@ -209,9 +209,9 @@ sequenceDiagram
 
     Note over User,Broker: remote.send_command (joystick direction)
     User->>Coord: _set_joystick_mode(direction)
-    Coord->>Coord: Check is_active or is_manual_mode
+    Coord->>Coord: Check power supply is on or programming
 
-    alt Robot is active or in manual mode
+    alt Robot is running
         Coord->>AWS: set_joystick_mode(direction)
         AWS->>AWS: _send_dynamic_command("joystick", payload)
         AWS->>Broker: Maytronics/{mus}/main
