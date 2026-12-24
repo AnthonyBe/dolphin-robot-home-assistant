@@ -13,14 +13,12 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.mydolphin_plus.common.consts import DOMAIN
 
-from .cloud import CLEANING
+from .cloud import CLEANING, DOCKED
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .cloud import Cloud
-
-DOCKED = {"systemState": {"pwsState": "holdWeekly", "robotState": "notConnected"}}
 
 
 async def _wait(hass: HomeAssistant, cloud: Cloud, seconds: int) -> None:

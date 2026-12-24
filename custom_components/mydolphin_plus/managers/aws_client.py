@@ -125,7 +125,7 @@ class AWSClient:
 
             # Clean mode of the last start from Home Assistant, and when it was
             self._started_mode: CleanModes | None = None
-            self._started_at = 0.0
+            self._started_at: float | None = None
 
             self._cancel_manual_mode_timer: CALLBACK_TYPE | None = None
 
@@ -622,6 +622,15 @@ class AWSClient:
         self._started_mode = clean_mode
         self._started_at = time.monotonic()
 
+    @property
+    def was_just_started(self) -> bool:
+        """Return whether Home Assistant started a clean in the last minute."""
+        return (
+            self._started_at is not None
+            and time.monotonic() - self._started_at
+            <= CYCLE_TIME_AFTER_START_TIMEOUT_SECONDS
+        )
+
     def _send_started_mode_cycle_time(self, reported: dict):
         """
         Send the robot's own cycle time for the mode Home Assistant started.
@@ -639,7 +648,7 @@ class AWSClient:
         clean_mode = self._started_mode
         self._started_mode = None
 
-        if time.monotonic() - self._started_at > CYCLE_TIME_AFTER_START_TIMEOUT_SECONDS:
+        if not self.was_just_started:
             return
 
         cycle_time = self.data.get(DATA_SECTION_CLEANING_MODES, {}).get(clean_mode)
@@ -712,6 +721,9 @@ class AWSClient:
         self.set_cleaning_mode(CleanModes.PICKUP)
 
     def pause(self):
+        # A start that hasn't begun is over too, so it has no cycle time to send
+        self._started_mode = None
+
         request_data = {
             DATA_SECTION_SYSTEM_STATE: {
                 DATA_SYSTEM_STATE_PWS_STATE: PowerSupplyState.OFF.value

@@ -19,7 +19,7 @@ async def test_vacuum_pause_stops_active_robot():
 
     coordinator = MyDolphinPlusCoordinator.__new__(MyDolphinPlusCoordinator)
     coordinator._aws_client = SimpleNamespace(
-        pause=lambda: calls.__setitem__("pause", calls["pause"] + 1)
+        pause=lambda: calls.__setitem__("pause", calls["pause"] + 1), data={}
     )
 
     await coordinator._vacuum_pause(None, VacuumActivity.CLEANING)
@@ -34,7 +34,9 @@ async def test_vacuum_pause_ignores_docked_robot():
 
     coordinator = MyDolphinPlusCoordinator.__new__(MyDolphinPlusCoordinator)
     coordinator._aws_client = SimpleNamespace(
-        pause=lambda: calls.__setitem__("pause", calls["pause"] + 1)
+        pause=lambda: calls.__setitem__("pause", calls["pause"] + 1),
+        was_just_started=False,
+        data={},
     )
 
     await coordinator._vacuum_pause(None, VacuumActivity.DOCKED)

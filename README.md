@@ -29,7 +29,7 @@ M700 robots also get a water temperature sensor.
 
 Home Assistant creates two devices: the **robot**, and its **power supply**, which holds the Wi-Fi and cloud connection.
 
-- `vacuum` to start, pause and pick up the robot, and to choose its clean mode.
+- `vacuum` to start, pause, stop and pick up the robot, and to choose its clean mode.
 - `number` for the current clean's cycle time and the LED brightness.
 - `sensor` for status, clean mode, cycle time left, filter bag, cycle count, errors, Wi-Fi signal and network name, and water temperature on M700 robots.
 - `binary_sensor` for the cloud connection and the power supply connection.
@@ -78,7 +78,7 @@ These look like faults, but they are how the robot and the Maytronics cloud work
 ### Starting and stopping
 
 - **Choosing a clean mode starts a clean.** Home Assistant calls the mode the vacuum's fan speed. The robot has one command for both. While it is idle, choosing a different mode is enough, so don't press Start as well. Choosing the mode that is already selected does nothing; press Start for that.
-- **Pause shows as Docked, not Paused.** Pausing turns the robot off at its power supply, which ends the clean. Start begins a new clean with the full time, not the rest of the old one, and the cycle count goes up.
+- **Pause and Stop both show as Docked, not Paused.** Either one turns the robot off at its power supply, which ends the clean. Start begins a new clean with the full time, not the rest of the old one, and the cycle count goes up.
 - **Docked usually means idle.** It doesn't say where the robot is in the pool.
 - **Turning the power supply back on can start a clean.** If a smart plug or timer cuts its power, the robot may start cleaning when the power returns, whatever its schedule says.
 
@@ -100,7 +100,7 @@ These look like faults, but they are how the robot and the Maytronics cloud work
 
 ## Vacuum Entity
 
-The robot's **vacuum** entity starts and pauses a clean. **Return to base** runs Pickup, which brings the robot to the pool wall so you can lift it out.
+The robot's **vacuum** entity starts and ends a clean. Pause and Stop do the same thing. **Return to base** runs Pickup, which brings the robot to the pool wall so you can lift it out.
 
 ### Clean Modes
 
@@ -249,7 +249,9 @@ The integration fires a `mydolphin_plus_error` event when the robot or power sup
 
 <sup>†</sup> The event's `instructions` field gives steps to clear the fault.
 
-## Dashboard Card
+## Dashboard Cards
+
+### Tile Card
 
 The built-in tile card works well with the vacuum:
 
@@ -264,7 +266,53 @@ features:
       - return_home
 ```
 
-For a robot picture, copy the icons from [`www`](www) into your Home Assistant `config/www` folder.
+### Vacuum Card
+
+[Vacuum Card](https://github.com/denysdovhan/vacuum-card) by Denys Dovhan shows the robot, its clean and its controls in one card. Install it from the Home Assistant Marketplace (HACS on older versions), then add a manual card. Replace `{robot_name}` with your robot's name, and check the entity IDs against your own.
+
+```yaml
+type: custom:vacuum-card
+entity: vacuum.{robot_name}
+image: /local/robot_icon_c.svg
+stats:
+  default:
+    - entity_id: sensor.{robot_name}_filter_status
+      value_template: "{{ value | replace('_', ' ') | capitalize }}"
+      subtitle: Filter
+    - entity_id: sensor.{robot_name}_cycle_count
+      subtitle: Cleans
+  cleaning:
+    - entity_id: sensor.{robot_name}_clean_mode
+      value_template: >-
+        {{ {'all': 'Regular', 'short': 'Fast mode', 'floor': 'Floor only',
+            'water': 'Water line', 'ultra': 'Ultra clean',
+            'stairs': 'Full coverage', 'pickup': 'Pickup'}.get(value, value) }}
+      subtitle: Mode
+    - entity_id: sensor.{robot_name}_cycle_time_left
+      value_template: "{{ (value | float(0) * 60) | round }}"
+      unit: min
+      subtitle: Time left
+    - entity_id: sensor.{robot_name}_filter_status
+      value_template: "{{ value | replace('_', ' ') | capitalize }}"
+      subtitle: Filter
+```
+
+The time left template expects hours, which is what the sensor uses unless you chose another unit for it.
+
+The card shows the same buttons for every vacuum. With a Dolphin robot:
+
+| Button | What it does |
+| --- | --- |
+| Start | Starts a clean in the last mode used. If that was Pickup, choose a mode instead |
+| Pause, Stop | Both end the clean. The robot can't resume one |
+| Dock | Runs Pickup, which brings the robot to the pool wall |
+| Continue | Shows during Pickup, and sends Pickup again |
+| Locate | Shows an error, as the robot has no way to signal where it is |
+| Fan speed menu | Starts a clean in the mode you choose, or runs Pickup. Choosing the current mode does nothing |
+
+### Robot Picture
+
+Copy the icons from [`www`](www) into your Home Assistant `config/www` folder. If you had to create that folder, restart Home Assistant. The Vacuum Card example uses one of the icons.
 
 ## Troubleshooting
 

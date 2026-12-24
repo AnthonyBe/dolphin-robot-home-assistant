@@ -14,6 +14,7 @@ from homeassistant.components.vacuum import (
     SERVICE_RETURN_TO_BASE,
     SERVICE_SET_FAN_SPEED,
     SERVICE_START,
+    SERVICE_STOP,
     VacuumActivity,
 )
 from homeassistant.config_entries import ConfigEntry
@@ -100,6 +101,7 @@ from ..common.consts import (
     DATA_SECTION_SYSTEM_STATE,
     DATA_SECTION_VERSIONS,
     DATA_SECTION_WIFI,
+    DATA_SYSTEM_STATE_PWS_STATE,
     DATA_SYSTEM_STATE_ROBOT_TYPE,
     DATA_SYSTEM_STATE_TURN_ON_COUNT,
     DATA_VERSIONS_PWS,
@@ -912,6 +914,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             ATTR_ACTIONS: {
                 SERVICE_START: self._vacuum_start,
                 SERVICE_PAUSE: self._vacuum_pause,
+                SERVICE_STOP: self._vacuum_pause,
                 SERVICE_SET_FAN_SPEED: self._set_cleaning_mode,
                 SERVICE_RETURN_TO_BASE: self._pickup,
             },
@@ -1238,10 +1241,17 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         self._aws_client.set_cleaning_mode(mode)
 
     async def _vacuum_pause(self, _entity_description: EntityDescription, state):
-        is_idle_state = state == VacuumActivity.DOCKED
         _LOGGER.debug(f"Pause vacuum, State: {state}")
 
-        if not is_idle_state:
+        # Docked also covers a robot that is programming, and one that was just
+        # started, so read the latest report and allow for one still to come
+        system_state = self.aws_data.get(DATA_SECTION_SYSTEM_STATE, {})
+
+        if (
+            state != VacuumActivity.DOCKED
+            or system_state.get(DATA_SYSTEM_STATE_PWS_STATE) in RUNNING_STATES
+            or self._aws_client.was_just_started
+        ):
             self._aws_client.pause()
 
     async def _exit_joystick_mode(self, _entity_description: EntityDescription):

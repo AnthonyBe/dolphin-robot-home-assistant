@@ -14,7 +14,7 @@ from pytest_homeassistant_custom_component.common import async_capture_events
 
 from custom_components.mydolphin_plus.common.consts import DOMAIN
 
-from .cloud import CLEANING, SERIAL
+from .cloud import CLEANING, DOCKED, SERIAL
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -255,16 +255,69 @@ async def test_unchanged_fan_speed_sends_nothing(
     assert cloud.robot.commands == []
 
 
-async def test_pause(hass: HomeAssistant, cloud: Cloud) -> None:
-    """Pausing turns a cleaning robot off, and leaves a docked one alone."""
+@pytest.mark.parametrize("action", ["vacuum.pause", "vacuum.stop"])
+async def test_pause_and_stop(hass: HomeAssistant, cloud: Cloud, action: str) -> None:
+    """Both turn a cleaning robot off, and leave a docked one alone."""
     await cloud.set_up()
 
-    await _call(hass, "vacuum.pause", "vacuum.willy")
+    await _call(hass, action, "vacuum.willy")
     assert cloud.robot.commands == []
 
     await cloud.report(**CLEANING)
-    await _call(hass, "vacuum.pause", "vacuum.willy")
+    await _call(hass, action, "vacuum.willy")
     assert cloud.robot.commands == [{"systemState": {"pwsState": "off"}}]
+
+
+@pytest.mark.parametrize("action", ["vacuum.pause", "vacuum.stop"])
+async def test_stopping_a_robot_that_shows_docked(
+    hass: HomeAssistant, cloud: Cloud, action: str
+) -> None:
+    """It can be programming, or just started and yet to report it."""
+    off = {"systemState": {"pwsState": "off"}}
+    await cloud.set_up()
+
+    await _call(hass, "vacuum.start", "vacuum.willy")
+    assert hass.states.get("vacuum.willy").state == "docked"
+    await _call(hass, action, "vacuum.willy")
+    assert cloud.robot.commands == [{"cleaningMode": {"mode": "ultra"}}, off]
+
+    # The stop could be lost, so a second press sends it again
+    await _call(hass, action, "vacuum.willy")
+    assert cloud.robot.commands[2:] == [off]
+
+    # The start is over, so a late report of it sends no cycle time
+    cloud.robot.report({"systemState": {"pwsState": "on", "robotState": "init"}})
+    assert cloud.robot.commands[3:] == []
+
+    # The report has arrived, but the vacuum hasn't refreshed yet
+    await cloud.wait(61)
+    cloud.robot.report(DOCKED)
+    await cloud.wait(3)
+    cloud.robot.commands.clear()
+    cloud.robot.report({"systemState": {"pwsState": "on", "robotState": "init"}})
+    assert hass.states.get("vacuum.willy").state == "docked"
+    await _call(hass, action, "vacuum.willy")
+    assert cloud.robot.commands == [off]
+
+    cloud.robot.commands.clear()
+    await cloud.report(systemState={"pwsState": "programming"})
+    assert hass.states.get("vacuum.willy").state == "docked"
+    await _call(hass, action, "vacuum.willy")
+    assert cloud.robot.commands == [off]
+
+
+async def test_a_start_the_robot_ignored_expires(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """Stopping a robot that never started sends nothing after a minute."""
+    await cloud.set_up()
+    await _call(hass, "vacuum.start", "vacuum.willy")
+    await cloud.wait(61)
+    cloud.robot.commands.clear()
+
+    await _call(hass, "vacuum.stop", "vacuum.willy")
+
+    assert cloud.robot.commands == []
 
 
 async def test_cycle_time(hass: HomeAssistant, cloud: Cloud) -> None:
@@ -429,7 +482,7 @@ async def test_manual_mode_times_out_with_the_robot(
     assert len(cloud.robot.commands) == 2
 
 
-async def test_driving_again_after_the_timeout(
+async def test_remote_drives_while_programming(
     hass: HomeAssistant, cloud: Cloud
 ) -> None:
     """The vacuum shows docked while programming, but the robot still runs."""

@@ -338,6 +338,7 @@ VACUUM_FEATURES = (
     | VacuumEntityFeature.RETURN_HOME
     | VacuumEntityFeature.START
     | VacuumEntityFeature.PAUSE
+    | VacuumEntityFeature.STOP
 )
 
 STORAGE_DATA_KEY = "key"

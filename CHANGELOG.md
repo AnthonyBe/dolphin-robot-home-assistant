@@ -11,6 +11,9 @@
 - Unloading or reloading the integration while it logs in, connects or waits to reconnect no longer leaves a second connection running in the background
 - The integration can be reloaded, disabled or removed while Home Assistant is still starting. This could fail with `Config entry was never loaded!`
 - The README has a new section, What to Expect, about behaviour that looks like a fault but isn't, such as a clean starting when you choose a mode. The examples that chose a mode and then pressed start are corrected, as start could send the old mode
+- The vacuum supports Stop, which ends the clean as Pause does. Cards that always show a Stop button, such as Vacuum Card, got an error from it
+- The README explains how to set up Vacuum Card
+- Pause works in the few seconds after a start, before the vacuum shows it, and while the power supply is programming. It did nothing then, so the robot went on cleaning
 
 ## v1.2.0
 
