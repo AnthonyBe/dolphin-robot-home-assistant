@@ -156,15 +156,21 @@ class Cloud:
         self.shadow = copy.deepcopy(SHADOW)
         self.connections: deque[FakeConnection] = deque()
         self.web = aioclient_mock
+        self.storage = hass_storage
+        self.add_entry()
+        self.answer()
+
+    def add_entry(self) -> None:
+        """Add the robot to Home Assistant, logged in but not set up yet."""
         self.entry = MockConfigEntry(
             domain=DOMAIN,
             title="MyDolphin Plus",
             unique_id=SERIAL,
             data={CONF_USERNAME: "me@example.com"},
         )
-        self.entry.add_to_hass(hass)
+        self.entry.add_to_hass(self.hass)
 
-        hass_storage[CONFIGURATION_FILE] = {
+        self.storage[CONFIGURATION_FILE] = {
             "version": STORAGE_VERSION,
             "key": CONFIGURATION_FILE,
             "data": {
@@ -177,7 +183,6 @@ class Cloud:
                 }
             },
         }
-        self.answer()
 
     def answer(self, family: str = "M600") -> None:
         """Set up the web replies for a robot of the given family."""

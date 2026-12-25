@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Entities keep their IDs when you remove the robot and add it again within 30 days, as switching to this version in the Marketplace makes you do. Picking an area for a device in the last step of the setup could change their IDs, which broke dashboards and automations. It still can if you had renamed the entity or its device, so the README says to set names and areas later
+
 ## v1.3.0
 
 - The manual control `remote` now shows whether the robot is in manual mode. It was always `unknown`, and turning it off never told the robot to leave manual mode. It goes back to `off` when the robot stops, or 10 seconds after the last command, which is when the robot leaves manual mode by itself
