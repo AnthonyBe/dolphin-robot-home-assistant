@@ -12,5 +12,5 @@
   "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/AnthonyBe/dolphin-robot-home-assistant/issues",
   "requirements": ["awsiotsdk"],
-  "version": "v1.3.1"
+  "version": "v1.4.0"
 }

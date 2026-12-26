@@ -96,7 +96,7 @@ These look like faults, but they are how the robot and the Maytronics cloud work
 
 ### Starting and stopping
 
-- **Changes take a few seconds to show.** Commands and updates go through the Maytronics cloud. In our tests, Start took about 3 seconds to show and Stop about 5. The vacuum card offers Stop once Cleaning shows.
+- **Changes take a few seconds to show.** Commands and updates go through the Maytronics cloud. In our tests, Start took about 3 seconds to show and Stop about 5. The Vacuum Card offers Stop once the robot shows as Cleaning.
 - **Choosing a clean mode starts a clean.** Home Assistant calls the mode the vacuum's fan speed. The robot has one command for both. While it is idle, choosing a different mode is enough, so don't press Start as well. Choosing the mode that is already selected does nothing; press Start for that.
 - **Pause and Stop both show as Docked, not Paused.** Either one turns the robot off at its power supply, which ends the clean. Start begins a new clean with the full time, not the rest of the old one, and the cycle count goes up.
 - **Docked usually means idle.** It doesn't say where the robot is in the pool.
