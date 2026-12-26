@@ -2,12 +2,11 @@
 
 from datetime import datetime
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
-import pytest
-from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import slugify
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.mydolphin_plus.common.base_entity import (
     MyDolphinPlusBaseEntity,
@@ -30,6 +29,10 @@ from custom_components.mydolphin_plus.managers.coordinator import (
 )
 
 from . import device_info_value
+
+if TYPE_CHECKING:
+    import pytest
+    from homeassistant.core import HomeAssistant
 
 SERIAL = "serial"
 ROBOT = {(DEFAULT_NAME, SERIAL)}
@@ -260,8 +263,7 @@ async def test_no_device_info_deprecation_warnings(
     Creating, updating and naming devices reads no DeviceInfo like a mapping.
 
     Home Assistant 2026.12 logs a warning for each mapping-style read or unpack
-    of a DeviceInfo. The minimum version logs nothing either way, so this guards
-    current releases.
+    of a DeviceInfo. Earlier versions log nothing either way.
     """
     entry = MockConfigEntry(domain=DOMAIN)
     entry.add_to_hass(hass)

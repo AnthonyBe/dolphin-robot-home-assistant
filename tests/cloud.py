@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from awscrt import mqtt
 from homeassistant.config_entries import STORAGE_VERSION
 from homeassistant.const import CONF_USERNAME
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     async_fire_time_changed,
 )
@@ -30,7 +30,7 @@ from custom_components.mydolphin_plus.common.consts import (
 if TYPE_CHECKING:
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
-    from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    from pytest_homeassistant.test_util.aiohttp import (
         AiohttpClientMocker,
     )
 

@@ -11,7 +11,7 @@ Thanks for helping improve MyDolphin Plus. Contributions are welcome as bug repo
 
 ## Development setup
 
-The project uses [uv](https://docs.astral.sh/uv/) for Python 3.13 and its dependencies. A devcontainer (`.devcontainer.json`) sets everything up for VS Code; to work outside it, install uv and run `uv sync`.
+The project uses [uv](https://docs.astral.sh/uv/) for Python 3.14 and its dependencies. A devcontainer (`.devcontainer.json`) sets everything up for VS Code; to work outside it, install uv and run `uv sync`.
 
 | Command | What it does |
 |---|---|
@@ -66,7 +66,7 @@ This is a fork of [sebr/dolphin-robot-home-assistant](https://github.com/sebr/do
 
 - Merge its `main` when it changes, in a pull request of its own.
 - Keep each pull request to one change, so it can be offered upstream by itself. Branch from upstream's `main` and cherry-pick it.
-- Leave these behind, as they only suit this fork: the links, code owner and version in `manifest.json`, the link in `consts.py`, the icon, the README's introduction, button and install steps, the issue form links and `tests/test_marketplace.py`.
+- Leave these behind, as they only suit this fork: the links, code owner and version in `manifest.json`, the link in `consts.py`, the icon, the README's introduction, button and install steps, the issue form links, `tests/test_marketplace.py`, and the minimum Home Assistant and Python versions, as upstream still supports 2026.1.
 
 ## Creating a release
 

@@ -2,39 +2,23 @@
 
 from __future__ import annotations
 
-import importlib
-import importlib.util
 import logging
 import re
-import sys
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 
+from custom_components.mydolphin_plus.managers.aws_client import AWSClient
+
+from .cloud import Cloud
+
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Generator
 
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
-
-# Home Assistant's test tools were renamed. The minimum version needs the old
-# package and current releases need the new one, so let the tests import either
-# by the old name. Both load themselves as a pytest plugin.
-OLD_TOOLS = "pytest_homeassistant_custom_component"
-NEW_TOOLS = "pytest_homeassistant"
-
-if importlib.util.find_spec(OLD_TOOLS) is None:
-    for submodule in ("", ".common", ".test_util", ".test_util.aiohttp"):
-        sys.modules[OLD_TOOLS + submodule] = importlib.import_module(
-            NEW_TOOLS + submodule
-        )
-
-# These import the test tools, so they have to follow the aliases above
-from custom_components.mydolphin_plus.managers.aws_client import AWSClient  # noqa: E402
-
-from .cloud import Cloud  # noqa: E402
 
 # How Home Assistant's logs blame an integration for deprecated or blocking use
 HA_REPORT = re.compile(r"(Detected |The deprecated ).*mydolphin_plus", re.DOTALL)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Needs Home Assistant 2026.11 or newer, the first version with the built-in Marketplace. v1.3.1 is the last version for older ones
 - The English instructions for four robot errors and four power supply errors no longer show garbled text, such as "doesnâ€™t" for "doesn't"
 
 ## v1.3.1

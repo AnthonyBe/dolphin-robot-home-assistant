@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
 from awscrt import mqtt
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 import custom_components.mydolphin_plus.managers.coordinator as coordinator_module
 from custom_components.mydolphin_plus.common.connectivity_status import (

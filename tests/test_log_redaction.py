@@ -1,10 +1,9 @@
 """Tokens and AWS credentials stay out of the log."""
 
 import logging
+from typing import TYPE_CHECKING
 
-import pytest
-from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.mydolphin_plus.common.connectivity_status import (
     ConnectivityStatus,
@@ -13,6 +12,10 @@ from custom_components.mydolphin_plus.common.consts import DOMAIN
 from custom_components.mydolphin_plus.managers.aws_client import AWSClient
 from custom_components.mydolphin_plus.managers.config_manager import ConfigManager
 from custom_components.mydolphin_plus.managers.rest_api import RestAPI
+
+if TYPE_CHECKING:
+    import pytest
+    from homeassistant.core import HomeAssistant
 
 SECRETS = {
     "id-token": "secret-id-token",

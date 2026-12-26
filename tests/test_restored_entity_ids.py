@@ -101,10 +101,6 @@ async def test_ids_survive_the_setup_dialog(
     assert await _automatic_ids(hass, cloud, hass_ws_client) == old_ids
 
 
-@pytest.mark.skipif(
-    not hasattr(er.EntityRegistry, "async_regenerate_entity_id"),
-    reason="Older versions keep the suggested IDs",
-)
 async def test_ids_can_be_recreated_later(
     hass: HomeAssistant, cloud: Cloud, old_ids: dict[str, str], hass_ws_client: Any
 ) -> None:

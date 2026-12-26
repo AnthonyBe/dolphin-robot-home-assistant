@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -45,6 +46,17 @@ def test_readme_installs_this_repository() -> None:
 
     assert "owner=AnthonyBe&repository=dolphin-robot-home-assistant" in readme
     assert f"enter `{REPOSITORY}`" in readme
+
+
+def test_minimum_home_assistant_is_the_tested_one() -> None:
+    """The version promised to users is the one the main tests run on."""
+    minimum = json.loads((ROOT / "hacs.json").read_text())["homeassistant"]
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    readme = (ROOT / "README.md").read_text()
+
+    assert f"homeassistant=={minimum}" in project["project"]["dependencies"]
+    assert f"pytest-homeassistant=={minimum}" in project["dependency-groups"]["dev"]
+    assert f"You need Home Assistant {minimum.removesuffix('.0')} or newer." in readme
 
 
 def test_readme_exclusions_are_paired() -> None:
