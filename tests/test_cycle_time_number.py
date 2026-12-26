@@ -1,15 +1,15 @@
 """Cycle Time shows and changes the time of the current clean."""
 
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 from homeassistant.components.number.const import SERVICE_SET_VALUE
 from homeassistant.const import ATTR_STATE, Platform
-from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import slugify
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.mydolphin_plus import _remove_old_cycle_time_entities
 from custom_components.mydolphin_plus.common.calculated_state import CalculatedState
@@ -25,6 +25,9 @@ from custom_components.mydolphin_plus.common.robot_family import RobotFamily
 from custom_components.mydolphin_plus.managers.coordinator import (
     MyDolphinPlusCoordinator,
 )
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 
 def _description() -> object:

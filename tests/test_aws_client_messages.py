@@ -3,9 +3,7 @@
 import json
 import time
 from types import SimpleNamespace
-
-import pytest
-from homeassistant.core import HomeAssistant
+from typing import TYPE_CHECKING
 
 import custom_components.mydolphin_plus.managers.aws_client as aws_client_module
 from custom_components.mydolphin_plus.common.clean_modes import CleanModes
@@ -14,6 +12,10 @@ from custom_components.mydolphin_plus.common.connectivity_status import (
 )
 from custom_components.mydolphin_plus.managers.aws_client import AWSClient
 from custom_components.mydolphin_plus.models.topic_data import TopicData
+
+if TYPE_CHECKING:
+    import pytest
+    from homeassistant.core import HomeAssistant
 
 SERIAL = "serial"
 

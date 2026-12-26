@@ -92,9 +92,9 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
         # Home Assistant gives a removed entity its old ID back when it is added
         # again, but picking an area for its device in the last step of the setup
         # then changes it. Suggesting the old ID prevents that, unless the user
-        # has named the entity, as a name takes priority. Current versions drop
-        # the suggestion when the entity next loads, so the IDs can still be
-        # recreated later; the oldest supported ones keep it
+        # has named the entity, as a name takes priority. The suggestion is
+        # dropped when the entity next loads, so the IDs can still be recreated
+        # later
         removed = er.async_get(coordinator.hass).deleted_entities.get(
             (entity_description.platform, DOMAIN, unique_id)
         )

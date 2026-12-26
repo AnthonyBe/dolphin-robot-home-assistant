@@ -56,7 +56,7 @@ This is a Home Assistant custom integration for Maytronics Dolphin pool cleaners
 
 ### Development Environment
 
-- Home Assistant 2026.1.0 (the minimum in `hacs.json`; keep the two in step), Python 3.13, managed by `uv`
+- Home Assistant 2026.11.0 (the minimum in `hacs.json`; keep the two in step), Python 3.14, managed by `uv`
 - Configuration in `config/configuration.yaml` with debug logging enabled for the `mydolphin_plus` component
 - Custom component loaded via PYTHONPATH in `scripts/develop`
 
@@ -69,11 +69,11 @@ This is a Home Assistant custom integration for Maytronics Dolphin pool cleaners
 
 ### Testing
 
-Tests live in `tests/` and use pytest with `pytest-homeassistant-custom-component`; CI also runs them on the newest Home Assistant with its successor, `pytest-homeassistant`, which `tests/conftest.py` makes available under the old name. Only `test_*.py` files run. `tests/api_test.py`, `tests/genereate_aws_token_test.py` and `tests/translation_compare.py` are manual scripts that need live credentials or extra packages; pytest and ruff skip them. `.ruff.toml` also relaxes rules for the test files that came from upstream.
+Tests live in `tests/` and use pytest with `pytest-homeassistant`, whose version sets the Home Assistant version; keep it in step with `homeassistant` in `pyproject.toml`. CI also runs them on the newest Home Assistant. Only `test_*.py` files run. `tests/api_test.py`, `tests/genereate_aws_token_test.py` and `tests/translation_compare.py` are manual scripts that need live credentials or extra packages; pytest and ruff skip them. `.ruff.toml` also relaxes rules for the test files that came from upstream.
 
 ### Code Standards
 
-- ruff with the `ALL` rule set (target Python 3.13); run `scripts/lint` before committing
+- ruff with the `ALL` rule set (target Python 3.14); run `scripts/lint` before committing
 - `.ruff.toml` lists rules the inherited code still breaks under `per-file-ignores` for `custom_components/**`. New code should pass them anyway; remove a rule from that list once the code is clean
 - Type hints on new code
 - Follow Home Assistant integration patterns; see the `home-assistant-integration-knowledge` skill. Upstream keeps its own skills in `.cursor/skills/`; `.claude/skills/` links to them

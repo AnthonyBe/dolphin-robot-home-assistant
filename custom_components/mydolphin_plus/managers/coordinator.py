@@ -359,10 +359,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         """
         Return the robot's device fields as a plain dict.
 
-        Home Assistant 2026.12 made DeviceInfo a dataclass and deprecated reading
-        or unpacking it like a mapping, while 2026.1 still has a TypedDict. The
-        integration reads and registers devices from this dict, which works the
-        same on both, and wraps it in a DeviceInfo only for the entities.
+        Home Assistant 2026.12 deprecated reading or unpacking a DeviceInfo like
+        a mapping. The integration reads and registers devices from this dict,
+        and wraps it in a DeviceInfo only for the entities.
         """
         data = self.api_data
 
@@ -417,10 +416,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         """
         Show the robot as connected through its power supply.
 
-        The link is set by device ID rather than with `via_device` in the robot's
-        device info: Home Assistant 2026.11 deprecated `via_device` (it stops
-        working in 2027.8), and its replacement, `via_device_id`, is not accepted
-        by the older versions this integration still supports.
+        The link is set by device ID once both devices exist, not with
+        `via_device` in the robot's device info, which Home Assistant 2026.11
+        deprecated (it stops working in 2027.8).
         """
         device_registry = dr.async_get(self.hass)
         devices = {

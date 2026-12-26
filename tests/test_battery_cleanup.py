@@ -1,12 +1,16 @@
 """Removal of the battery sensor that older versions created."""
 
+from typing import TYPE_CHECKING
+
 from homeassistant.components.sensor import SensorDeviceClass
-from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.mydolphin_plus import _remove_battery_entity
 from custom_components.mydolphin_plus.common.consts import DOMAIN
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 
 async def test_removes_battery_sensor_only(hass: HomeAssistant) -> None:
