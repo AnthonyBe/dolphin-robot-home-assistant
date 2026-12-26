@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.3.1
 
 - Entities keep their IDs when you remove the robot and add it again within 30 days, as switching to this version in the Marketplace makes you do. Picking an area for a device in the last step of the setup could change their IDs, which broke dashboards and automations. It still can if you had renamed the entity or its device, so the README says to set names and areas later
 
