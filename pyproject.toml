@@ -7,7 +7,7 @@ requires-python = ">=3.14.2"
 dependencies = [
     "aiofiles",
     "awsiotsdk",
-    "colorlog==6.10.1",
+    "colorlog==6.12.0",
     "homeassistant==2026.11.0",
 ]
 
