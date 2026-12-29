@@ -3,7 +3,7 @@
 ## Unreleased
 
 - The diagnostics download no longer shows your Wi-Fi network name. It was hidden in the robot's data, but still there as the state of the Network Name sensor
-- The integration now hides the robot's serial numbers and your Wi-Fi network name in the log. Error messages from Maytronics are mostly logged as they arrive, so still check a log before you post it. Debug logs always did, and some warnings and errors put them in the normal log too, such as when the robot's cloud rejected a message. If you posted a log or diagnostics from an older version, you may want to edit it
+- The log no longer shows the robot's serial numbers or your Wi-Fi network name. Debug logs always showed them, and so did some warnings and errors, such as when the robot's cloud rejected a message. If you posted a log or diagnostics from an older version, you may want to edit it. Error messages from Maytronics are mostly still logged as they arrive, so check a log before you post it
 - If you set the robot up before login codes replaced the password, the diagnostics and debug logs no longer show the old login tokens, which are still stored
 - A message from the robot's cloud that isn't valid text is logged and skipped, instead of raising an error
 
