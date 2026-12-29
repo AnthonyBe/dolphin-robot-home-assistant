@@ -10,4 +10,4 @@ Problems in Maytronics' own robots, app or cloud can't be fixed here; report tho
 
 ## Supported versions
 
-Only the [newest release](https://github.com/AnthonyBe/dolphin-robot-home-assistant/releases/latest) gets fixes.
+Only the [newest release](https://github.com/AnthonyBe/dolphin-robot-home-assistant/releases/latest) gets fixes, and the current beta if there is one.
