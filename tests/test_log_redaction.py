@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 from aiohttp import ClientResponseError
+from homeassistant.components.diagnostics import REDACTED
 from pytest_homeassistant.common import MockConfigEntry
 from yarl import URL
 
@@ -12,10 +13,12 @@ from custom_components.mydolphin_plus.common.connectivity_status import (
     ConnectivityStatus,
 )
 from custom_components.mydolphin_plus.common.consts import (
+    AUTHENTICATE_USER_URL,
     DOMAIN,
     DYNAMIC_CONTENT_SERIAL_NUMBER,
     ROBOT_FEATURES_URL,
 )
+from custom_components.mydolphin_plus.common.redaction import redact
 from custom_components.mydolphin_plus.managers.aws_client import AWSClient
 from custom_components.mydolphin_plus.managers.config_manager import ConfigManager
 from custom_components.mydolphin_plus.managers.rest_api import RestAPI
@@ -34,6 +37,10 @@ SECRETS = {
     "Token": "secret-aws-session-token",
     "AccessKeyId": "secret-access-key-id",
     "SecretAccessKey": "secret-access-key",
+    # From before the login code replaced the password
+    "api-token": "secret-api-token",
+    "aws-token": "secret-aws-token",
+    "aws-token-encrypted-key": "secret-encrypted-key",
 }
 
 
@@ -151,6 +158,8 @@ async def test_nothing_identifies_the_robot_or_network(
     client._status = ConnectivityStatus.FAILED
     client._publish(topic, {DYNAMIC_CONTENT_SERIAL_NUMBER: SERIAL})
     client._status = status
+    with patch.object(cloud.robot, "publish", side_effect=OSError):
+        client._publish(topic, {DYNAMIC_CONTENT_SERIAL_NUMBER: SERIAL})
     entity = hass.data["entity_components"]["sensor"].get_entity(
         "sensor.willy_power_supply_willy_network_name"
     )
@@ -167,11 +176,39 @@ async def test_nothing_identifies_the_robot_or_network(
         "Published message #1",
         "Server rejected resubscribe",
         "Broker is not connected",
+        "Error while trying to publish",
         "Failed to update sensor.",
     ):
         assert line in log
     for value in (MOTOR, SERIAL, network):
         assert value.lower() not in log.lower()
+
+
+async def test_alerts_hide_identifiers(
+    cloud: Cloud, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A message from Maytronics is logged without what identifies the user."""
+    await cloud.set_up()
+    reply = {"Alert": f"{SERIAL} and {MOTOR} are not ME@example.com's", "Data": {}}
+    cloud.web.clear_requests()
+    cloud.web.request("get", ROBOT_FEATURES_URL, json={**reply, "Status": "0"})
+    cloud.web.request("post", AUTHENTICATE_USER_URL, json=reply)
+
+    api = cloud.entry.runtime_data._api
+    await api._load_clean_modes()
+    await api._authenticate_user()
+
+    alert = f"Alert: {REDACTED} and {REDACTED} are not {REDACTED}'s"
+    log = _integration_log(caplog)
+    assert f"Failed to load robot features, {alert}" in log
+    assert f"authenticate-user empty data, {alert}" in log
+
+
+def test_redact_identifiers() -> None:
+    """Overlapping, missing and unexpected identifiers are handled."""
+    assert redact("a/ABC12345/b", ("abc12", "ABC12345", None)) == f"a/{REDACTED}/b"
+    assert redact({"n": 12345}, (12345,)) == f"{{'n': {REDACTED}}}"
+    assert redact("text", (None, "")) == "text"
 
 
 async def test_unreadable_message_is_skipped(

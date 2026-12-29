@@ -50,6 +50,7 @@ from ..common.consts import (
     TO_REDACT,
 )
 from ..common.integration_info import IntegrationInfo
+from ..common.redaction import redact
 from ..models.config_data import ConfigData
 from ..models.exceptions import CognitoAuthError, CognitoRequestError, LoginError
 from .config_manager import ConfigManager
@@ -291,6 +292,17 @@ class RestAPI:
     def _is_home_assistant(self):
         return self._hass is not None
 
+    def _redact(self, value: Any) -> str:
+        """Return a value as text for the log, without what identifies the user."""
+        return redact(
+            value,
+            (
+                self._config_manager.motor_unit_serial,
+                self._config_manager.serial_number,
+                self.config_data.username,
+            ),
+        )
+
     async def initialize(self):
         _LOGGER.info("Initializing MyDolphin API")
 
@@ -496,7 +508,7 @@ class RestAPI:
             alert = payload.get(API_RESPONSE_ALERT)
             self._set_status(
                 ConnectivityStatus.FAILED,
-                f"authenticate-user empty data, Alert: {alert}",
+                f"authenticate-user empty data, Alert: {self._redact(alert)}",
             )
             return False
 
@@ -565,7 +577,7 @@ class RestAPI:
             alert = (
                 payload.get(API_RESPONSE_ALERT) if isinstance(payload, dict) else None
             )
-            _LOGGER.warning("Failed to load %s, Alert: %s", label, alert)
+            _LOGGER.warning("Failed to load %s, Alert: %s", label, self._redact(alert))
             return None
 
         data = payload.get(API_RESPONSE_DATA)

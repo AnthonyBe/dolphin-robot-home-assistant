@@ -4,7 +4,6 @@ import asyncio
 import json
 import logging
 import os
-import re
 import sys
 import time
 from collections.abc import Callable
@@ -14,7 +13,6 @@ from typing import Any
 import aiofiles
 from awscrt import auth, mqtt
 from awsiot import mqtt_connection_builder
-from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_MODE
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import dispatcher_send
@@ -77,7 +75,6 @@ from ..common.consts import (
     MANUAL_MODE_TIMEOUT_SECONDS,
     MQTT_MESSAGE_ENCODING,
     SIGNAL_AWS_CLIENT_STATUS,
-    TO_REDACT,
     TOPIC_CALLBACK_ACCEPTED,
     TOPIC_CALLBACK_REJECTED,
     WS_DATA_DIFF,
@@ -87,6 +84,7 @@ from ..common.consts import (
 )
 from ..common.joystick_direction import JoystickDirection
 from ..common.power_supply_state import RUNNING_STATES, PowerSupplyState
+from ..common.redaction import redact
 from ..common.robot_family import RobotFamily
 from ..common.robot_state import RobotState
 from ..models.topic_data import TopicData
@@ -182,24 +180,14 @@ class AWSClient:
         return self._data
 
     def _redact(self, value: Any) -> str:
-        """
-        Return a value as text that is safe to log.
-
-        Users attach logs to public issues. Topic names contain the robot's
-        serial number, so hide that wherever it is, not only under known keys.
-        """
-        text = str(async_redact_data(value, TO_REDACT))
-
-        for serial_number in (
-            self._config_manager.motor_unit_serial,
-            self._config_manager.serial_number,
-        ):
-            if serial_number:
-                text = re.sub(
-                    re.escape(serial_number), REDACTED, text, flags=re.IGNORECASE
-                )
-
-        return text
+        """Return a value as text for the log, without the serial numbers."""
+        return redact(
+            value,
+            (
+                self._config_manager.motor_unit_serial,
+                self._config_manager.serial_number,
+            ),
+        )
 
     async def close(self) -> None:
         """Disconnect for good, even if a connection is still being made."""

@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from homeassistant.components.vacuum import VacuumEntityFeature
-from homeassistant.const import CONF_USERNAME, Platform
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.util import slugify
 
 MANUFACTURER = "Maytronics"
@@ -398,6 +398,11 @@ TO_REDACT = [
     API_RESPONSE_DATA_ACCESS_KEY_ID,
     API_RESPONSE_DATA_SECRET_ACCESS_KEY,
     CONF_USERNAME,
+    CONF_PASSWORD,
+    # Still stored for robots set up before the login code replaced the password
+    "api-token",
+    "aws-token",
+    "aws-token-encrypted-key",
     STORAGE_DATA_ID_TOKEN,
     STORAGE_DATA_REFRESH_TOKEN,
     STORAGE_DATA_SERIAL_NUMBER,

@@ -41,6 +41,7 @@ def _make_coordinator() -> MyDolphinPlusCoordinator:
     coordinator._config_manager = SimpleNamespace(
         get_debug_data=lambda: {
             "username": "someone@example.com",
+            "api-token": "old-token",
             "id-token": "id-token",
             "refresh-token": "refresh-token",
             "serial-number": "S1234",
@@ -88,6 +89,7 @@ def test_diagnostics_hide_secrets_and_identifiers() -> None:
 
     for key in (
         "username",
+        "api-token",
         "id-token",
         "refresh-token",
         "serial-number",
