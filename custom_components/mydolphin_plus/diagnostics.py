@@ -5,13 +5,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .common.consts import TO_REDACT
+from .common.consts import TO_REDACT, TO_REDACT_ENTITIES
 from .managers.coordinator import (
     MyDolphinPlusConfigEntry,
     MyDolphinPlusCoordinator,
@@ -92,6 +93,12 @@ def _async_device_as_dict(
 
                 # The context doesn't provide useful information in this case.
                 state_dict.pop("context", None)
+
+                if (
+                    entity_entry.translation_key in TO_REDACT_ENTITIES
+                    and state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+                ):
+                    state_dict["state"] = REDACTED
 
             data["home_assistant"]["entities"].append(
                 {

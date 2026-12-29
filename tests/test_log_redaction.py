@@ -1,21 +1,35 @@
-"""Tokens and AWS credentials stay out of the log."""
+"""Tokens, AWS credentials and identifiers stay out of the log."""
 
 import logging
 from typing import TYPE_CHECKING
+from unittest.mock import MagicMock, patch
 
+from aiohttp import ClientResponseError
+from homeassistant.components.diagnostics import REDACTED
 from pytest_homeassistant.common import MockConfigEntry
+from yarl import URL
 
 from custom_components.mydolphin_plus.common.connectivity_status import (
     ConnectivityStatus,
 )
-from custom_components.mydolphin_plus.common.consts import DOMAIN
+from custom_components.mydolphin_plus.common.consts import (
+    AUTHENTICATE_USER_URL,
+    DOMAIN,
+    DYNAMIC_CONTENT_SERIAL_NUMBER,
+    ROBOT_FEATURES_URL,
+)
+from custom_components.mydolphin_plus.common.redaction import redact
 from custom_components.mydolphin_plus.managers.aws_client import AWSClient
 from custom_components.mydolphin_plus.managers.config_manager import ConfigManager
 from custom_components.mydolphin_plus.managers.rest_api import RestAPI
 
+from .cloud import MOTOR, SERIAL, SHADOW_TOPIC, _done
+
 if TYPE_CHECKING:
     import pytest
     from homeassistant.core import HomeAssistant
+
+    from .cloud import Cloud
 
 SECRETS = {
     "id-token": "secret-id-token",
@@ -23,6 +37,10 @@ SECRETS = {
     "Token": "secret-aws-session-token",
     "AccessKeyId": "secret-access-key-id",
     "SecretAccessKey": "secret-access-key",
+    # From before the login code replaced the password
+    "api-token": "secret-api-token",
+    "aws-token": "secret-aws-token",
+    "aws-token-encrypted-key": "secret-encrypted-key",
 }
 
 
@@ -111,3 +129,115 @@ async def test_aws_client_logs_no_credentials(
     log = _integration_log(caplog)
     assert "AWS IAM Credentials" in log
     assert "secret" not in log
+
+
+async def test_nothing_identifies_the_robot_or_network(
+    hass: HomeAssistant, cloud: Cloud, caplog: pytest.LogCaptureFixture
+) -> None:
+    """No log line shows the serial numbers or the Wi-Fi name, at any level."""
+    caplog.set_level(logging.DEBUG)
+    network = "HomeNetwork"
+    cloud.shadow["wifi"] = {"netName": network}
+    # The M700 is asked for its temperature, with both serial numbers
+    cloud.answer("M700")
+    await cloud.set_up()
+
+    client = cloud.robot.client
+    topic = f"{SHADOW_TOPIC}/update"
+    rejected = {"message": f"{MOTOR} refused", "wifi": {"netName": network}}
+    cloud.robot._send(f"{topic}/rejected", rejected)
+    # Without a timestamp, handling the message fails
+    cloud.robot._send(f"{topic}/accepted", {"state": {"reported": cloud.shadow}})
+    unreadable = f'{{"netName": "{network}", "sn": "{MOTOR}'.encode()
+    client._message_callback(
+        f"{topic}/accepted", unreadable, dup=False, qos=0, retain=False
+    )
+    client._on_publish_completed(_done({"packet_id": 1}))
+    client._on_resubscribe_complete(_done({"topics": [(topic, None)]}))
+    status = client._status
+    client._status = ConnectivityStatus.FAILED
+    client._publish(topic, {DYNAMIC_CONTENT_SERIAL_NUMBER: SERIAL})
+    client._status = status
+    with patch.object(cloud.robot, "publish", side_effect=OSError):
+        client._publish(topic, {DYNAMIC_CONTENT_SERIAL_NUMBER: SERIAL})
+    entity = hass.data["entity_components"]["sensor"].get_entity(
+        "sensor.willy_power_supply_willy_network_name"
+    )
+    entity._local_coordinator.get_data = None
+    entity._handle_coordinator_update()
+
+    log = _integration_log(caplog)
+    for line in (
+        "Data for sensor.",
+        "Rejected message for",
+        "Callback parsing failed",
+        "unreadable bytes",
+        "Published message to",
+        "Published message #1",
+        "Server rejected resubscribe",
+        "Broker is not connected",
+        "Error while trying to publish",
+        "Failed to update sensor.",
+    ):
+        assert line in log
+    for value in (MOTOR, SERIAL, network):
+        assert value.lower() not in log.lower()
+
+
+async def test_alerts_hide_identifiers(
+    cloud: Cloud, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A message from Maytronics is logged without what identifies the user."""
+    await cloud.set_up()
+    reply = {"Alert": f"{SERIAL} and {MOTOR} are not ME@example.com's", "Data": {}}
+    cloud.web.clear_requests()
+    cloud.web.request("get", ROBOT_FEATURES_URL, json={**reply, "Status": "0"})
+    cloud.web.request("post", AUTHENTICATE_USER_URL, json=reply)
+
+    api = cloud.entry.runtime_data._api
+    await api._load_clean_modes()
+    await api._authenticate_user()
+
+    alert = f"Alert: {REDACTED} and {REDACTED} are not {REDACTED}'s"
+    log = _integration_log(caplog)
+    assert f"Failed to load robot features, {alert}" in log
+    assert f"authenticate-user empty data, {alert}" in log
+
+
+def test_redact_identifiers() -> None:
+    """Overlapping, missing and unexpected identifiers are handled."""
+    assert redact("a/ABC12345/b", ("abc12", "ABC12345", None)) == f"a/{REDACTED}/b"
+    assert redact({"n": 12345}, (12345,)) == f"{{'n': {REDACTED}}}"
+    assert redact("text", (None, "")) == "text"
+
+
+async def test_unreadable_message_is_skipped(
+    cloud: Cloud, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A message that isn't valid text is logged, and raises nothing."""
+    await cloud.set_up()
+
+    cloud.robot.client._message_callback(
+        f"{SHADOW_TOPIC}/update/accepted", b"\xff\xfe", dup=False, qos=0, retain=False
+    )
+
+    assert "2 unreadable bytes" in _integration_log(caplog)
+
+
+async def test_failed_request_logs_no_serial_number(
+    cloud: Cloud, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The robot features address contains the serial number, so it isn't logged."""
+    await cloud.set_up()
+    request = MagicMock(real_url=URL(ROBOT_FEATURES_URL) % {"Sernum": SERIAL})
+    error = ClientResponseError(request, (), status=500, message="Server Error")
+    assert SERIAL in str(error)
+
+    api = cloud.entry.runtime_data._api
+    with patch.object(api, "_session", MagicMock()) as session:
+        session.request.side_effect = error
+        await api._load_clean_modes()
+
+    log = _integration_log(caplog)
+    assert "Failed to load robot features, HTTP Status: Server Error (500)" in log
+    assert SERIAL.lower() not in log.lower()

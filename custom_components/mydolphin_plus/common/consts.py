@@ -1,7 +1,8 @@
 from datetime import timedelta
 
 from homeassistant.components.vacuum import VacuumEntityFeature
-from homeassistant.const import CONF_USERNAME, Platform
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
+from homeassistant.util import slugify
 
 MANUFACTURER = "Maytronics"
 DEFAULT_NAME = "MyDolphin Plus"
@@ -397,6 +398,11 @@ TO_REDACT = [
     API_RESPONSE_DATA_ACCESS_KEY_ID,
     API_RESPONSE_DATA_SECRET_ACCESS_KEY,
     CONF_USERNAME,
+    CONF_PASSWORD,
+    # Still stored for robots set up before the login code replaced the password
+    "api-token",
+    "aws-token",
+    "aws-token-encrypted-key",
     STORAGE_DATA_ID_TOKEN,
     STORAGE_DATA_REFRESH_TOKEN,
     STORAGE_DATA_SERIAL_NUMBER,
@@ -408,3 +414,6 @@ TO_REDACT = [
     DATA_DYNAMIC_TOPICS,
     DATA_WIFI_NETWORK_NAME,
 ]
+
+# Entities, by translation key, whose state is a value that TO_REDACT hides
+TO_REDACT_ENTITIES = {slugify(DATA_KEY_NETWORK_NAME)}

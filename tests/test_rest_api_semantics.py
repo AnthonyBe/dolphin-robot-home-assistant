@@ -29,6 +29,7 @@ from custom_components.mydolphin_plus.managers.rest_api import (
     fetch_aws_credentials,
     fetch_user_profile,
 )
+from custom_components.mydolphin_plus.models.config_data import ConfigData
 from custom_components.mydolphin_plus.models.exceptions import (
     CognitoAuthError,
     CognitoRequestError,
@@ -114,7 +115,7 @@ class DummyConfigManager:
 
     @property
     def config_data(self):
-        return None
+        return ConfigData()
 
     async def update_tokens(self, *_args, **_kwargs):
         return None
