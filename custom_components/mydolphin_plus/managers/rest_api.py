@@ -547,6 +547,13 @@ class RestAPI:
                 response.raise_for_status()
                 payload = await response.json()
 
+        except ClientResponseError as ex:
+            # The error's own text has the URL, which can contain the serial number
+            _LOGGER.warning(
+                "Failed to load %s, HTTP Status: %s (%s)", label, ex.message, ex.status
+            )
+            return None
+
         except Exception as ex:
             _LOGGER.warning("Failed to load %s, Error: %s", label, ex)
             return None

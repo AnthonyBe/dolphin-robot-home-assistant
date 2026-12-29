@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from homeassistant.components.vacuum import VacuumEntityFeature
 from homeassistant.const import CONF_USERNAME, Platform
+from homeassistant.util import slugify
 
 MANUFACTURER = "Maytronics"
 DEFAULT_NAME = "MyDolphin Plus"
@@ -408,3 +409,6 @@ TO_REDACT = [
     DATA_DYNAMIC_TOPICS,
     DATA_WIFI_NETWORK_NAME,
 ]
+
+# Entities, by translation key, whose state is a value that TO_REDACT hides
+TO_REDACT_ENTITIES = {slugify(DATA_KEY_NETWORK_NAME)}

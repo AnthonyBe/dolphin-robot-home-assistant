@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
@@ -19,13 +20,20 @@ from custom_components.mydolphin_plus.common.consts import (
     DOMAIN,
     TO_REDACT,
 )
-from custom_components.mydolphin_plus.diagnostics import _async_device_as_dict
+from custom_components.mydolphin_plus.diagnostics import (
+    _async_device_as_dict,
+    async_get_config_entry_diagnostics,
+)
 from custom_components.mydolphin_plus.managers.coordinator import (
     MyDolphinPlusCoordinator,
 )
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
+
+    from .cloud import Cloud
+
+NETWORK_NAME = "sensor.willy_power_supply_willy_network_name"
 
 
 def _make_coordinator() -> MyDolphinPlusCoordinator:
@@ -151,3 +159,30 @@ async def test_diagnostics_list_the_entrys_entities(hass: HomeAssistant) -> None
 
     assert data["home_assistant"]["name"] == "Poolbot"
     assert len(data["home_assistant"]["entities"]) == 1
+
+
+async def test_diagnostics_hide_the_network_name_sensor(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """The Wi-Fi name is hidden as a sensor's state too, but not that it's missing."""
+    cloud.shadow["wifi"] = {"netName": "HomeNetwork"}
+    await cloud.set_up()
+    assert hass.states.get(NETWORK_NAME).state == "HomeNetwork"
+
+    data = await async_get_config_entry_diagnostics(hass, cloud.entry)
+
+    assert "HomeNetwork" not in str(data)
+    assert _state(data, NETWORK_NAME) == REDACTED
+
+    hass.states.async_set(NETWORK_NAME, STATE_UNAVAILABLE)
+    data = await async_get_config_entry_diagnostics(hass, cloud.entry)
+
+    assert _state(data, NETWORK_NAME) == STATE_UNAVAILABLE
+
+
+def _state(data: dict, entity_id: str) -> str:
+    return next(
+        entity["state"]["state"]
+        for entity in data["power_supply_device"]["home_assistant"]["entities"]
+        if entity["state"]["entity_id"] == entity_id
+    )

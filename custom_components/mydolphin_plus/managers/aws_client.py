@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import sys
 import time
 from collections.abc import Callable
@@ -13,6 +14,7 @@ from typing import Any
 import aiofiles
 from awscrt import auth, mqtt
 from awsiot import mqtt_connection_builder
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_MODE
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import dispatcher_send
@@ -75,6 +77,7 @@ from ..common.consts import (
     MANUAL_MODE_TIMEOUT_SECONDS,
     MQTT_MESSAGE_ENCODING,
     SIGNAL_AWS_CLIENT_STATUS,
+    TO_REDACT,
     TOPIC_CALLBACK_ACCEPTED,
     TOPIC_CALLBACK_REJECTED,
     WS_DATA_DIFF,
@@ -177,6 +180,26 @@ class AWSClient:
     @property
     def data(self) -> dict:
         return self._data
+
+    def _redact(self, value: Any) -> str:
+        """
+        Return a value as text that is safe to log.
+
+        Users attach logs to public issues. Topic names contain the robot's
+        serial number, so hide that wherever it is, not only under known keys.
+        """
+        text = str(async_redact_data(value, TO_REDACT))
+
+        for serial_number in (
+            self._config_manager.motor_unit_serial,
+            self._config_manager.serial_number,
+        ):
+            if serial_number:
+                text = re.sub(
+                    re.escape(serial_number), REDACTED, text, flags=re.IGNORECASE
+                )
+
+        return text
 
     async def close(self) -> None:
         """Disconnect for good, even if a connection is still being made."""
@@ -289,14 +312,15 @@ class AWSClient:
         return client
 
     def _subscribe(self):
-        _LOGGER.debug(f"Subscribing topics: {self._topic_data.subscribe}")
+        _LOGGER.debug(f"Subscribing topics: {self._redact(self._topic_data.subscribe)}")
 
         topics_to_subscribe = self._topic_data.subscribe.copy()
 
         def _on_subscribe_future_completed(future):
             subscribe_result = future.result()
             _LOGGER.info(
-                f"Subscribed `{subscribe_result}` with {subscribe_result['qos']}"
+                f"Subscribed `{self._redact(subscribe_result)}` "
+                f"with {subscribe_result['qos']}"
             )
 
             if len(topics_to_subscribe) > 0:
@@ -404,37 +428,37 @@ class AWSClient:
 
         self._set_status(ConnectivityStatus.CONNECTED)
 
-    @staticmethod
-    def _on_resubscribe_complete(resubscribe_future):
+    def _on_resubscribe_complete(self, resubscribe_future):
         resubscribe_results = resubscribe_future.result()
-        _LOGGER.info(f"Resubscribe results: {resubscribe_results}")
+        _LOGGER.info(f"Resubscribe results: {self._redact(resubscribe_results)}")
 
         for topic, qos in resubscribe_results["topics"]:
             if qos is None:
-                _LOGGER.error(f"Server rejected resubscribe to topic: {topic}")
+                _LOGGER.error(
+                    f"Server rejected resubscribe to topic: {self._redact(topic)}"
+                )
 
     def _message_callback(self, topic, payload, dup, qos, retain, **kwargs):
-        message_payload = payload.decode(MQTT_MESSAGE_ENCODING)
+        payload_data = None
 
         try:
+            message_payload = payload.decode(MQTT_MESSAGE_ENCODING)
             has_message = len(message_payload) <= 0
             payload_data = {} if has_message else json.loads(message_payload)
 
-            motor_unit_serial = self._config_manager.motor_unit_serial
-            _LOGGER.debug(
-                f"Message received for device {motor_unit_serial}, Topic: {topic}"
-            )
+            _LOGGER.debug(f"Message received, Topic: {self._redact(topic)}")
 
             if topic.endswith(TOPIC_CALLBACK_REJECTED):
                 _LOGGER.warning(
-                    f"Rejected message for {topic}, Message: {message_payload}"
+                    f"Rejected message for {self._redact(topic)}, "
+                    f"Message: {self._redact(payload_data)}"
                 )
 
             elif topic == self._topic_data.dynamic:
                 self._on_dynamic_content_received(payload_data)
 
             elif topic.endswith(TOPIC_CALLBACK_ACCEPTED):
-                _LOGGER.debug(f"Payload: {message_payload}")
+                _LOGGER.debug(f"Payload: {self._redact(payload_data)}")
 
                 version = payload_data.get(DATA_ROOT_VERSION)
                 server_timestamp = payload_data.get(DATA_ROOT_TIMESTAMP)
@@ -476,7 +500,13 @@ class AWSClient:
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
             line_number = tb.tb_lineno
-            message_details = f"Topic: {topic}, Data: {payload}"
+            # Nothing can be hidden in a message that couldn't be read
+            data = (
+                f"{len(payload)} unreadable bytes"
+                if payload_data is None
+                else self._redact(payload_data)
+            )
+            message_details = f"Topic: {self._redact(topic)}, Data: {data}"
             error_details = f"Error: {ex!s}, Line: {line_number}"
 
             _LOGGER.error(
@@ -484,7 +514,7 @@ class AWSClient:
             )
 
     def _on_dynamic_content_received(self, message: dict):
-        _LOGGER.debug(f"Dynamic payload: {message}")
+        _LOGGER.debug(f"Dynamic payload: {self._redact(message)}")
 
         message_type = message.get(DYNAMIC_TYPE)
         content = message.get(DYNAMIC_CONTENT)
@@ -581,16 +611,20 @@ class AWSClient:
 
             except Exception as ex:
                 _LOGGER.error(
-                    f"Error while trying to publish message: {data} to {topic}, Error: {ex!s}"
+                    f"Error while trying to publish message: {self._redact(data)} "
+                    f"to {self._redact(topic)}, Error: {ex!s}"
                 )
 
         else:
             _LOGGER.error(
-                f"Failed to publish message: {data} to {topic}, Broker is not connected"
+                f"Failed to publish message: {self._redact(data)} "
+                f"to {self._redact(topic)}, Broker is not connected"
             )
 
     def _pre_publish_message(self, message_id: int, topic: str, payload: str):
-        _LOGGER.debug(f"Published message to {topic}, Data: {payload}")
+        _LOGGER.debug(
+            f"Published message to {self._redact(topic)}, Data: {self._redact(payload)}"
+        )
 
         self._messages_published[message_id] = {"topic": topic, "payload": payload}
 
@@ -600,7 +634,10 @@ class AWSClient:
         topic = published_data.get("topic")
         payload = published_data.get("payload")
 
-        _LOGGER.info(f"Published message #{message_id} to {topic}, Data: {payload}")
+        _LOGGER.info(
+            f"Published message #{message_id} to {self._redact(topic)}, "
+            f"Data: {self._redact(payload)}"
+        )
 
         del self._messages_published[message_id]
 

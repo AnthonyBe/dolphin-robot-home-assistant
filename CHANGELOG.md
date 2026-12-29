@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The diagnostics download no longer shows your Wi-Fi network name. It was hidden in the robot's data, but still there as the state of the Network Name sensor
+- The integration's log lines no longer show the robot's serial numbers or your Wi-Fi network name. Debug logs always did, and some warnings and errors put them in the normal log too, such as when the robot's cloud rejected a message. If you posted a log or diagnostics from an older version, you may want to edit it
+- A message from the robot's cloud that isn't valid text is logged and skipped, instead of raising an error
+
 ## v1.4.0
 
 - Needs Home Assistant 2026.11 or newer, the first version with the built-in Marketplace. v1.3.1 is the last version for older ones

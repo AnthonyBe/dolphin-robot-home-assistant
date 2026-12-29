@@ -347,7 +347,7 @@ logger:
     custom_components.mydolphin_plus: debug
 ```
 
-Then attach the logs and the integration's diagnostics: **Settings > Devices & Services > MyDolphin Plus > ⋮ > Download diagnostics**. The diagnostics hide your email address, tokens, AWS keys, the robot's serial numbers and your Wi-Fi network name.
+Then attach the logs and the integration's diagnostics: **Settings > Devices & Services > MyDolphin Plus > ⋮ > Download diagnostics**. Both hide your email address, tokens, AWS keys, the robot's serial numbers and your Wi-Fi network name. That only covers this integration's own log lines, and logs from v1.4.0 and older can show the serial numbers and network name, so check a log before you post it.
 
 ### Login code problems
 

@@ -25,7 +25,9 @@ def _client(hass: HomeAssistant) -> tuple[AWSClient, list[dict]]:
 
     client = AWSClient.__new__(AWSClient)
     client._loop = hass.loop
-    client._config_manager = SimpleNamespace(motor_unit_serial=SERIAL)
+    client._config_manager = SimpleNamespace(
+        motor_unit_serial=SERIAL, serial_number="SERIAL"
+    )
     client._topic_data = TopicData(SERIAL)
     client._data = {"cleaningModes": {"all": 120, "short": 60, "pickup": 5}}
     client._robot_family = None

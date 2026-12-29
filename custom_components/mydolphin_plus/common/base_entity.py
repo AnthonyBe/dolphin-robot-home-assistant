@@ -2,7 +2,8 @@ import logging
 import sys
 from typing import Any
 
-from homeassistant.const import Platform
+from homeassistant.components.diagnostics import REDACTED
+from homeassistant.const import ATTR_STATE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -14,7 +15,7 @@ from ..managers.coordinator import (
     MyDolphinPlusConfigEntry,
     MyDolphinPlusCoordinator,
 )
-from .consts import ATTR_ACTIONS, DATA_ROBOT_FAMILY, DOMAIN
+from .consts import ATTR_ACTIONS, DATA_ROBOT_FAMILY, DOMAIN, TO_REDACT_ENTITIES
 from .entity_descriptions import MyDolphinPlusEntityDescription, get_entity_descriptions
 from .robot_family import RobotFamily
 
@@ -184,7 +185,11 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
                     key: new_data[key] for key in new_data if key != ATTR_ACTIONS
                 }
 
-                _LOGGER.debug(f"Data for {self.unique_id}: {data_for_log}")
+                if self.translation_key in TO_REDACT_ENTITIES:
+                    data_for_log[ATTR_STATE] = REDACTED
+
+                # Not the unique ID, which contains the robot's serial number
+                _LOGGER.debug(f"Data for {self.entity_id}: {data_for_log}")
 
                 self.update_component(new_data)
 
@@ -197,5 +202,5 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
             line_number = tb.tb_lineno
 
             _LOGGER.error(
-                f"Failed to update {self.unique_id}, Error: {ex}, Line: {line_number}"
+                f"Failed to update {self.entity_id}, Error: {ex}, Line: {line_number}"
             )
