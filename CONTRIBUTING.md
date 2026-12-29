@@ -31,7 +31,7 @@ Run `scripts/lint`, then `uv run python scripts/check.py`, before opening a pull
 1. **Branch** from `main`: `fix/...`, `feat/...`, `docs/...`, `ci/...`.
 2. **Change one thing.** Unrelated fixes get their own pull request.
 3. **Test it.** A fix needs a test that fails without it.
-4. **Update `CHANGELOG.md`** under `## Unreleased`, written for users.
+4. **Update `CHANGELOG.md`** under `## Unreleased`, or under the current beta's heading while a beta is out, written for users.
 5. **Run the checks** and paste their real output into the pull request.
 6. **Complete every section** of the pull request template. The title is `type: summary`, for example `fix: keep the login after an outage`.
 7. **Get two reviews.** First, a new sub-agent that did not write the change (or another person). Then comment `@coderabbitai review`, and again after each round of fixes. Fix or answer every finding.
@@ -71,10 +71,19 @@ This is a fork of [sebr/dolphin-robot-home-assistant](https://github.com/sebr/do
 ## Creating a release
 
 1. Run `scripts/version-bump` on a new branch and pick the bump. Versions look like `v1.0.26` for stable releases and `v1.0.26b3` for betas.
-2. Rename `## Unreleased` in `CHANGELOG.md` to the new version, open a `release: vX.Y.Z` pull request and merge it.
+2. Rename `## Unreleased` (or the beta's heading) in `CHANGELOG.md` to the new version, open a `release: vX.Y.Z` pull request and merge it.
 3. Run the **Release** workflow on `main`, not the release branch, from the Actions tab, or `gh workflow run release.yml --ref main`.
 
 The workflow reads the version from `manifest.json`, fails if that tag exists, tags the commit, builds `mydolphin_plus.zip`, and publishes a GitHub release with generated notes. Versions ending in `aN`, `bN` or `rcN` are marked as prereleases.
+
+### Betas
+
+Publish a beta first when a change needs a real robot to prove it: signing in, the connection, robot state or commands. Other changes can go straight to a normal release.
+
+- Pick **beta** in `scripts/version-bump`. It numbers them `v1.4.1b1`, `v1.4.1b2` and so on, and **patch** then turns the last one into `v1.4.1`. For a beta of a minor or major version, set the version by hand.
+- Follow the steps above. The Release workflow marks the version as a prerelease by itself, so only people who include pre-releases in the Marketplace get it.
+- Use one changelog section for the whole version. While a beta is out, add new entries to that section and rename its heading for the next beta, and to `v1.4.1` for the normal release.
+- Try it on a robot through the Marketplace: start and stop a clean, use the manual control, and check the log and diagnostics. Say in the release pull request what was tried. Then publish the normal release.
 
 ## Contributors
 
