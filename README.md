@@ -55,7 +55,7 @@ You need Home Assistant 2026.11 or newer.
 
 On an older Home Assistant, update it first. [v1.3.1](https://github.com/AnthonyBe/dolphin-robot-home-assistant/releases/tag/v1.3.1) is the last version that works from 2026.1.
 
-To install by hand instead, download the latest version from the [releases page](https://github.com/AnthonyBe/dolphin-robot-home-assistant/releases), copy `custom_components/mydolphin_plus` into your Home Assistant `config/custom_components` folder, and restart.
+To install by hand instead, download the [latest release](https://github.com/AnthonyBe/dolphin-robot-home-assistant/releases/latest), copy `custom_components/mydolphin_plus` into your Home Assistant `config/custom_components` folder, and restart.
 <!-- ha-marketplace:exclude-end -->
 
 ### Betas
@@ -63,10 +63,12 @@ To install by hand instead, download the latest version from the [releases page]
 Some versions are published as a beta first, such as v1.4.1b1, to try them on real robots. You only get them if you ask for them:
 
 1. Back up Home Assistant.
-2. Open **MyDolphin Plus** in the Marketplace and select **Include pre-releases** in the ⋮ menu. The beta then shows up under **Settings > Updates**, but only while it is newer than the latest normal release. Later ones can take up to 48 hours to appear; restarting Home Assistant checks sooner.
+2. Open **MyDolphin Plus** in the Marketplace and select **Include pre-releases** in the ⋮ menu. The beta then shows up under **Settings > Updates**, but only while it is newer than the latest normal release.
 3. Install it and restart Home Assistant.
 
-The normal release that follows replaces the beta. To leave earlier, clear **Include pre-releases** and restore the backup, which also undoes your other changes since then. Please report problems as an [issue](https://github.com/AnthonyBe/dolphin-robot-home-assistant/issues), with the version and the diagnostics.
+Connect your GitHub account in the Marketplace too, if you haven't. Without it, Home Assistant doesn't check for later versions of an integration added from a link, so you would stay on the beta. It checks every 48 hours and when it starts.
+
+The normal release that follows then replaces the beta. To leave earlier, clear **Include pre-releases** and restore the backup, which also undoes your other changes since then. Please report problems as an [issue](https://github.com/AnthonyBe/dolphin-robot-home-assistant/issues), with the version and the diagnostics.
 
 ### Set up in Home Assistant
 

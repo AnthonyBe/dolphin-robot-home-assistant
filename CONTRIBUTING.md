@@ -80,10 +80,10 @@ The workflow reads the version from `manifest.json`, fails if that tag exists, t
 
 Publish a beta first when a change needs a real robot to prove it: signing in, the connection, robot state or commands. Other changes can go straight to a normal release.
 
-- Pick **beta** in `scripts/version-bump`. It numbers them `v1.4.1b1`, `v1.4.1b2` and so on, and **patch** then turns the last one into `v1.4.1`. For a beta of a minor or major version, set the version by hand.
-- Follow the steps above. The Release workflow marks the version as a prerelease by itself, so only people who include pre-releases in the Marketplace get it.
+- Pick **beta** in `scripts/version-bump`. It numbers them `v1.4.1b1`, `v1.4.1b2` and so on, and **patch** then turns the last one into `v1.4.1`. For a beta of a minor or major version, set it by hand in `manifest.json` and `pyproject.toml`, then run `uv lock`.
+- Follow the steps above. The Release workflow marks the version as a prerelease by itself, so the Marketplace only offers it to people who include pre-releases.
 - Use one changelog section for the whole version. While a beta is out, add new entries to that section and rename its heading for the next beta, and to `v1.4.1` for the normal release.
-- Try it on a robot through the Marketplace: start and stop a clean, use the manual control, and check the log and diagnostics. Say in the release pull request what was tried. Then publish the normal release.
+- Try it on a robot through the Marketplace: start and stop a clean, use the manual control, and check the log and diagnostics. Say in the release pull request what was tried. Then publish the normal release, and check that its generated notes cover everything since the last normal release, not only since the beta.
 
 ## Contributors
 

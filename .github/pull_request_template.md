@@ -68,7 +68,7 @@ Tick each item once you have done it. If one doesn't apply, leave it unticked
 and add "N/A: reason" to the end of it. Don't reword or delete items.
 -->
 
-- [ ] `CHANGELOG.md` is updated under Unreleased, and the README and translations match the change
+- [ ] `CHANGELOG.md` is updated under Unreleased or the current beta, and the README and translations match the change
 - [ ] I added tests that fail without this change
 - [ ] New and existing tests pass locally, with no new warnings
 - [ ] Code that is hard to understand has comments explaining why
