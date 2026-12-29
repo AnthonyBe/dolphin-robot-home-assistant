@@ -13,6 +13,8 @@ on:
         required: false
         type: string
 
+permissions: {}
+
 jobs:
   release:
     name: "Create Release"
@@ -21,7 +23,7 @@ jobs:
       contents: write
     steps:
       - name: "Checkout the repository"
-        uses: "actions/checkout@v6.0.2"
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0  # Fetch all history for release notes
 
@@ -51,28 +53,36 @@ jobs:
 
       - name: "Check if tag exists"
         id: check_tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          if git rev-parse "${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
-            echo "❌ ERROR: Tag ${{ steps.version.outputs.version }} already exists"
+          if git rev-parse "$VERSION" >/dev/null 2>&1; then
+            echo "❌ ERROR: Tag $VERSION already exists"
             echo "Please update the version in manifest.json or delete the existing tag"
             exit 1
           fi
           echo "✅ Tag does not exist, safe to proceed"
 
       - name: "Create and push tag"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -a "${{ steps.version.outputs.version }}" -m "Release ${{ steps.version.outputs.version }}"
-          git push origin "${{ steps.version.outputs.version }}"
-          echo "🏷️ Created and pushed tag: ${{ steps.version.outputs.version }}"
+          git tag -a "$VERSION" -m "Release $VERSION"
+          git push origin "$VERSION"
+          echo "🏷️ Created and pushed tag: $VERSION"
 
       - name: "Generate release notes"
         id: notes
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        # Read from the environment, so the text can't run as part of the script
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          CUSTOM_NOTES: ${{ inputs.custom_notes }}
         with:
           script: |
-            const version = '${{ steps.version.outputs.version }}';
+            const version = process.env.VERSION;
 
             try {
               // Generate release notes using GitHub's API
@@ -83,7 +93,7 @@ jobs:
               });
 
               // Optionally prepend custom notes
-              const customNotes = `${{ inputs.custom_notes }}`.trim();
+              const customNotes = process.env.CUSTOM_NOTES.trim();
               let fullNotes = data.body;
 
               if (customNotes) {
@@ -95,7 +105,7 @@ jobs:
             } catch (error) {
               // Fallback if release notes generation fails
               console.log('⚠️ Could not generate release notes, using fallback');
-              const customNotes = `${{ inputs.custom_notes }}`.trim();
+              const customNotes = process.env.CUSTOM_NOTES.trim();
               const fallbackNotes = customNotes || `Release ${version}`;
               core.setOutput('notes', fallbackNotes);
             }
@@ -109,7 +119,7 @@ jobs:
           ls -lh mydolphin_plus.zip
 
       - name: "Create GitHub Release"
-        uses: softprops/action-gh-release@v3.0.0
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
         with:
           tag_name: ${{ steps.version.outputs.version }}
           name: ${{ steps.version.outputs.version }}
@@ -119,11 +129,15 @@ jobs:
           prerelease: ${{ steps.version.outputs.prerelease }}
 
       - name: "Release summary"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TYPE: ${{ steps.version.outputs.prerelease == 'true' && 'Prerelease' || 'Stable' }}
+          DRAFT: ${{ inputs.draft }}
         run: |
           echo "## ✅ Release Created Successfully" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- **Version:** ${{ steps.version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Type:** ${{ steps.version.outputs.prerelease == 'true' && 'Prerelease' || 'Stable' }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Draft:** ${{ inputs.draft }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Version:** $VERSION" >> $GITHUB_STEP_SUMMARY
+          echo "- **Type:** $TYPE" >> $GITHUB_STEP_SUMMARY
+          echo "- **Draft:** $DRAFT" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "[View Release](https://github.com/${{ github.repository }}/releases/tag/${{ steps.version.outputs.version }})" >> $GITHUB_STEP_SUMMARY
+          echo "[View Release](https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION)" >> $GITHUB_STEP_SUMMARY

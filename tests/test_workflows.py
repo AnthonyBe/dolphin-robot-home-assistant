@@ -1,0 +1,29 @@
+"""Keep the GitHub workflows safe to run."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+WORKFLOWS = sorted((Path(__file__).parents[1] / ".github" / "workflows").glob("*.yml"))
+PINNED = re.compile(r"[\w.-]+(/[\w.-]+)+@[0-9a-f]{40}")
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_workflow_is_hardened(path: Path) -> None:
+    """Access is limited, actions are pinned and no input becomes part of a script."""
+    workflow = yaml.safe_load(path.read_text("utf-8"))
+    steps = [step for job in workflow["jobs"].values() for step in job["steps"]]
+
+    assert workflow["permissions"] in ({}, {"contents": "read"})
+
+    for step in steps:
+        if uses := step.get("uses"):
+            # A tag or branch can be moved to other code
+            assert PINNED.fullmatch(uses), uses
+
+        script = f"{step.get('run')}{step.get('with', {}).get('script')}"
+        assert "${{" not in script, "pass values in through env"
