@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
-from homeassistant.components.number.const import SERVICE_SET_VALUE
+from homeassistant.components.number import NumberService
 from homeassistant.const import ATTR_STATE, Platform
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -89,7 +89,7 @@ def test_cycle_time_is_unknown_without_report() -> None:
 async def test_set_cycle_time_while_running(state: CalculatedState) -> None:
     """A new cycle time goes to the robot while it cleans."""
     coordinator, sent = _coordinator(state)
-    action = coordinator.get_data(_description())[ATTR_ACTIONS][SERVICE_SET_VALUE]
+    action = coordinator.get_data(_description())[ATTR_ACTIONS][NumberService.SET_VALUE]
 
     await action(_description(), 90.0)
 
@@ -99,7 +99,7 @@ async def test_set_cycle_time_while_running(state: CalculatedState) -> None:
 async def test_set_cycle_time_while_idle_fails() -> None:
     """The robot ignores a new cycle time while idle, so say so."""
     coordinator, sent = _coordinator(CalculatedState.OFF)
-    action = coordinator.get_data(_description())[ATTR_ACTIONS][SERVICE_SET_VALUE]
+    action = coordinator.get_data(_description())[ATTR_ACTIONS][NumberService.SET_VALUE]
 
     with pytest.raises(ServiceValidationError):
         await action(_description(), 90.0)

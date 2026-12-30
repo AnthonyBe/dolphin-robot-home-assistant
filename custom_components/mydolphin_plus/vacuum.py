@@ -3,13 +3,9 @@ from abc import ABC
 from typing import Any
 
 from homeassistant.components.vacuum import (
-    SERVICE_PAUSE,
-    SERVICE_RETURN_TO_BASE,
-    SERVICE_SET_FAN_SPEED,
-    SERVICE_START,
-    SERVICE_STOP,
     StateVacuumEntity,
     VacuumActivity,
+    VacuumService,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_MODE, ATTR_STATE, Platform
@@ -67,20 +63,20 @@ class MyDolphinPlusVacuumEntity(MyDolphinPlusBaseEntity, StateVacuumEntity, ABC)
 
     async def async_return_to_base(self, **kwargs: Any) -> None:
         """Set the vacuum cleaner to return to the dock."""
-        await self.async_execute_device_action(SERVICE_RETURN_TO_BASE)
+        await self.async_execute_device_action(VacuumService.RETURN_TO_BASE)
 
     async def async_set_fan_speed(self, fan_speed: str, **kwargs: Any) -> None:
-        await self.async_execute_device_action(SERVICE_SET_FAN_SPEED, fan_speed)
+        await self.async_execute_device_action(VacuumService.SET_FAN_SPEED, fan_speed)
 
     async def async_start(self) -> None:
-        await self.async_execute_device_action(SERVICE_START, self.activity)
+        await self.async_execute_device_action(VacuumService.START, self.activity)
 
     async def async_pause(self, **kwargs: Any) -> None:
-        await self.async_execute_device_action(SERVICE_PAUSE, self.activity)
+        await self.async_execute_device_action(VacuumService.PAUSE, self.activity)
 
     async def async_stop(self, **_kwargs: Any) -> None:
         """End the clean, as pausing does; the robot can't resume one."""
-        await self.async_execute_device_action(SERVICE_STOP, self.activity)
+        await self.async_execute_device_action(VacuumService.STOP, self.activity)
 
     def update_component(self, data):
         """Fetch new state parameters for the sensor."""

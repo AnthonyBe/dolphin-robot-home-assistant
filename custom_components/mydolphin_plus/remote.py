@@ -2,9 +2,9 @@ import logging
 from collections.abc import Iterable
 
 from homeassistant.components.remote import (
-    ATTR_ACTIVITY,
-    SERVICE_SEND_COMMAND,
     RemoteEntity,
+    RemoteService,
+    RemoteServiceArgument,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME, SERVICE_TURN_OFF, Platform
@@ -67,7 +67,7 @@ class MyDolphinPlusRemoteEntity(MyDolphinPlusBaseEntity, RemoteEntity):
         if activity is None:
             activity = JoystickDirection.STOP
 
-        await self.async_execute_device_action(SERVICE_SEND_COMMAND, activity)
+        await self.async_execute_device_action(RemoteService.SEND_COMMAND, activity)
 
     async def async_turn_off(self, activity: str = None, **kwargs):
         """Send the power on command."""
@@ -76,7 +76,9 @@ class MyDolphinPlusRemoteEntity(MyDolphinPlusBaseEntity, RemoteEntity):
     async def async_send_command(self, command: Iterable[str], **kwargs):
         """Send commands to a device."""
         for command_item in command:
-            await self.async_execute_device_action(SERVICE_SEND_COMMAND, command_item)
+            await self.async_execute_device_action(
+                RemoteService.SEND_COMMAND, command_item
+            )
 
     def update_component(self, data):
         """Fetch new state parameters for the sensor."""
@@ -85,7 +87,7 @@ class MyDolphinPlusRemoteEntity(MyDolphinPlusBaseEntity, RemoteEntity):
             attributes = data.get(ATTR_ATTRIBUTES)
 
             self._attr_is_on = is_on
-            self._attr_current_activity = attributes.get(ATTR_ACTIVITY)
+            self._attr_current_activity = attributes.get(RemoteServiceArgument.ACTIVITY)
             self._attr_extra_state_attributes = attributes
 
         else:

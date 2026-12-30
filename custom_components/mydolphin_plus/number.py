@@ -1,8 +1,7 @@
 import logging
 from abc import ABC
 
-from homeassistant.components.number import NumberEntity
-from homeassistant.components.number.const import SERVICE_SET_VALUE
+from homeassistant.components.number import NumberEntity, NumberService
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_STATE, Platform
 from homeassistant.core import HomeAssistant, callback
@@ -52,7 +51,7 @@ class MyDolphinPlusNumberEntity(MyDolphinPlusBaseEntity, NumberEntity, ABC):
 
     async def async_set_native_value(self, value: float) -> None:
         """Change the selected option."""
-        await self.async_execute_device_action(SERVICE_SET_VALUE, value)
+        await self.async_execute_device_action(NumberService.SET_VALUE, value)
 
     def update_component(self, data):
         """Fetch new state parameters for the sensor."""

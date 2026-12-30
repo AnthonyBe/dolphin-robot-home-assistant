@@ -1,7 +1,7 @@
 import logging
 from abc import ABC
 
-from homeassistant.components.button import SERVICE_PRESS, ButtonEntity
+from homeassistant.components.button import ButtonEntity, ButtonService
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
@@ -48,7 +48,7 @@ class MyDolphinPlusButtonEntity(MyDolphinPlusBaseEntity, ButtonEntity, ABC):
 
     async def async_press(self) -> None:
         """Handle the button press."""
-        await self.async_execute_device_action(SERVICE_PRESS)
+        await self.async_execute_device_action(ButtonService.PRESS)
 
     def update_component(self, data):
         """Fetch new state parameters for the button."""

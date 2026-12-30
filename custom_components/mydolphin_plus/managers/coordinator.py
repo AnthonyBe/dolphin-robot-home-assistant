@@ -6,16 +6,12 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
-from homeassistant.components.button import SERVICE_PRESS
-from homeassistant.components.number.const import SERVICE_SET_VALUE
-from homeassistant.components.remote import ATTR_ACTIVITY, SERVICE_SEND_COMMAND
+from homeassistant.components.button import ButtonService
+from homeassistant.components.number import NumberService
+from homeassistant.components.remote import RemoteService, RemoteServiceArgument
 from homeassistant.components.vacuum import (
-    SERVICE_PAUSE,
-    SERVICE_RETURN_TO_BASE,
-    SERVICE_SET_FAN_SPEED,
-    SERVICE_START,
-    SERVICE_STOP,
     VacuumActivity,
+    VacuumService,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
@@ -910,11 +906,11 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             ATTR_STATE: state,
             ATTR_ATTRIBUTES: {ATTR_MODE: mode},
             ATTR_ACTIONS: {
-                SERVICE_START: self._vacuum_start,
-                SERVICE_PAUSE: self._vacuum_pause,
-                SERVICE_STOP: self._vacuum_pause,
-                SERVICE_SET_FAN_SPEED: self._set_cleaning_mode,
-                SERVICE_RETURN_TO_BASE: self._pickup,
+                VacuumService.START: self._vacuum_start,
+                VacuumService.PAUSE: self._vacuum_pause,
+                VacuumService.STOP: self._vacuum_pause,
+                VacuumService.SET_FAN_SPEED: self._set_cleaning_mode,
+                VacuumService.RETURN_TO_BASE: self._pickup,
             },
         }
 
@@ -926,9 +922,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         result = {
             ATTR_IS_ON: state,
-            ATTR_ATTRIBUTES: {ATTR_ACTIVITY: activity},
+            ATTR_ATTRIBUTES: {RemoteServiceArgument.ACTIVITY: activity},
             ATTR_ACTIONS: {
-                SERVICE_SEND_COMMAND: self._set_joystick_mode,
+                RemoteService.SEND_COMMAND: self._set_joystick_mode,
                 SERVICE_TURN_OFF: self._exit_joystick_mode,
             },
         }
@@ -968,7 +964,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         result = {
             ATTR_STATE: led_intensity,
             ATTR_ACTIONS: {
-                SERVICE_SET_VALUE: self._set_led_intensity,
+                NumberService.SET_VALUE: self._set_led_intensity,
             },
         }
 
@@ -1021,7 +1017,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
                 ATTR_STATUS: filter_state,
             },
             ATTR_ACTIONS: {
-                SERVICE_PRESS: self._reset_filter_indicator,
+                ButtonService.PRESS: self._reset_filter_indicator,
             },
         }
 
@@ -1059,7 +1055,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             ATTR_ATTRIBUTES: attributes,
             ATTR_ICON: icon,
             ATTR_ACTIONS: {
-                SERVICE_SET_VALUE: self._set_cycle_time,
+                NumberService.SET_VALUE: self._set_cycle_time,
             },
         }
 
