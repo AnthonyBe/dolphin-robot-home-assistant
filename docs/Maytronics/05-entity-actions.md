@@ -115,7 +115,7 @@ sequenceDiagram
         Entity-->>User: Raise robot_offline error
     end
 
-    Entity->>Coord: get_device_action(entity_description, SERVICE_START)
+    Entity->>Coord: get_device_action(entity_description, VacuumService.START)
 
     Coord->>Coord: get_data(entity_description)
     Coord->>Coord: actions = result[ATTR_ACTIONS]

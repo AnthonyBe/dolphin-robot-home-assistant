@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from homeassistant.components.button import SERVICE_PRESS
+from homeassistant.components.button import ButtonService
 from homeassistant.const import Platform
 from homeassistant.util import slugify
 
@@ -61,7 +61,7 @@ def test_reset_filter_indicator_data_exposes_press_action() -> None:
     data = coordinator.get_data(description)
 
     assert data[ATTR_ATTRIBUTES] == {ATTR_RESET_FBI: False, ATTR_STATUS: 100}
-    assert SERVICE_PRESS in data[ATTR_ACTIONS]
+    assert ButtonService.PRESS in data[ATTR_ACTIONS]
 
 
 @pytest.mark.asyncio
@@ -70,7 +70,7 @@ async def test_reset_filter_indicator_press_sends_reset() -> None:
     coordinator, calls = _build_coordinator()
     description = get_entity_descriptions(Platform.BUTTON, RobotFamily.ALL)[0]
 
-    action = coordinator.get_device_action(description, SERVICE_PRESS)
+    action = coordinator.get_device_action(description, ButtonService.PRESS)
     await action(description)
 
     assert calls["reset_filter_indicator"] == 1

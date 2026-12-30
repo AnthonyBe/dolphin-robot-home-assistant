@@ -7,6 +7,7 @@
 - If you set the robot up before login codes replaced the password, the diagnostics and debug logs no longer show the old login tokens, which are still stored
 - A message from the robot's cloud that isn't valid text is logged and skipped, instead of raising an error
 - Some versions are published as a beta first, to try them on real robots. The README explains how to get them; unless you ask for betas, you stay on normal releases
+- Stop the warnings that Home Assistant 2027.1 logs about old names for the vacuum, remote, number and button actions, such as `The deprecated constant SERVICE_START was used from mydolphin_plus` (they stop working in 2028.2)
 
 ## v1.4.0
 

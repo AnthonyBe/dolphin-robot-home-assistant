@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from homeassistant.components.vacuum import SERVICE_START
+from homeassistant.components.vacuum import VacuumService
 from homeassistant.const import Platform
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import slugify
@@ -111,7 +111,7 @@ async def test_command_fails_while_offline() -> None:
     entity = _entity(coordinator, _description(Platform.VACUUM, DATA_KEY_VACUUM))
 
     with pytest.raises(HomeAssistantError) as err:
-        await entity.async_execute_device_action(SERVICE_START)
+        await entity.async_execute_device_action(VacuumService.START)
 
     assert err.value.translation_key == "robot_offline"
     assert calls == []
