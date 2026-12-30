@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.4.1b1
+## v1.4.1
 
 - The diagnostics download no longer shows your Wi-Fi network name. It was hidden in the robot's data, but still there as the state of the Network Name sensor
 - The log no longer shows the robot's serial numbers or your Wi-Fi network name. Debug logs always showed them, and so did some warnings and errors, such as when the robot's cloud rejected a message. If you posted a log or diagnostics from an older version, you may want to edit it. Error messages from Maytronics are mostly still logged as they arrive, so check a log before you post it
