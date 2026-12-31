@@ -8,8 +8,8 @@ from pathlib import Path
 SETTINGS = Path(__file__).parents[1] / ".claude" / "settings.json"
 # Claude Code normally runs git commands that only read without asking, so git needs
 # no rules.
-# `gh api` isn't here because it can also write. The python rule still lets a script
-# run anything, git and gh included
+# `gh api` isn't here because it can also write, and neither is python because a script
+# can run anything, git and gh included
 APPROVED = {
     "Bash(find:*)",
     "Bash(gh issue list:*)",
@@ -22,7 +22,6 @@ APPROVED = {
     "Bash(gh release view:*)",
     "Bash(gh run list:*)",
     "Bash(gh run view:*)",
-    "Bash(python:*)",
     "Read(*)",
 }
 
