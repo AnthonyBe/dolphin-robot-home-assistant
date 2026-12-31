@@ -3,8 +3,16 @@
     "allow": [
       "Bash(python:*)",
       "Bash(find:*)",
-      "Bash(git:*)",
-      "Bash(gh:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh release list:*)",
+      "Bash(gh release view:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run view:*)",
       "Read(*)"
     ],
     "deny": [],
