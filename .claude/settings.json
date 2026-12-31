@@ -1,7 +1,6 @@
 {
   "permissions": {
     "allow": [
-      "Bash(python:*)",
       "Bash(find:*)",
       "Bash(gh issue list:*)",
       "Bash(gh issue view:*)",
