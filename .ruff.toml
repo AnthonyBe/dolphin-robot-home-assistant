@@ -9,6 +9,10 @@ extend-exclude = [
     "tests/translation_compare.py",
 ]
 
+# Leave Markdown as written. The skills have examples of bad code, which formatting would fix.
+[format]
+exclude = ["*.md"]
+
 [lint]
 select = [
     "ALL",
@@ -19,6 +23,7 @@ ignore = [
     "D203", # no-blank-line-before-class (incompatible with formatter)
     "D212", # multi-line-summary-first-line (incompatible with formatter)
     "COM812", # incompatible with formatter
+    "CPY001", # Missing copyright notice (LICENSE covers every file)
     "ISC001", # incompatible with formatter
     # Test-specific ignores
     "S101", # Use of assert detected (tests need assert)
