@@ -228,7 +228,7 @@ async def test_offline_robot(hass: HomeAssistant, cloud: Cloud) -> None:
         ),
     ],
 )
-async def test_commands(  # noqa: PLR0913
+async def test_commands(  # noqa: PLR0913, PLR0917
     hass: HomeAssistant,
     cloud: Cloud,
     action: str,
