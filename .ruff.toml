@@ -35,6 +35,10 @@ ignore = [
 [lint.per-file-ignores]
 # Command line tools: they print, and run fixed commands.
 "scripts/**" = ["D401", "D413", "INP001", "PLW1510", "S603", "T201"]
+# The Kevo and B-hyve integrations have the same files, apart from formatting. Copy
+# changes to all three.
+"scripts/release.py" = ["EM101", "EM102", "TC003", "TRY003"]
+"tests/test_release.py" = ["D103", "FBT001", "PLR0913", "PLR0917", "S603", "S607", "TC003"]
 # Rules the inherited code breaks today. Remove a rule once the code passes it.
 "custom_components/**" = [
     "ANN001",

@@ -1,144 +1,87 @@
-name: "Release"
+name: Release
 
 on:
   workflow_dispatch:
     inputs:
-      draft:
-        description: 'Create as draft release?'
-        required: false
-        default: false
+      preview:
+        description: Only show the version and notes, without publishing
         type: boolean
-      custom_notes:
-        description: 'Custom release notes (optional, prepended to auto-generated)'
-        required: false
-        type: string
+        default: false
 
 permissions: {}
 
+# One at a time, so two runs can't publish the same version
+concurrency:
+  group: release
+
 jobs:
   release:
-    name: "Create Release"
-    runs-on: "ubuntu-latest"
+    name: Release
+    runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write # To create the tag and the release
     steps:
-      - name: "Checkout the repository"
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0  # Fetch all history for release notes
-          persist-credentials: true  # "Create and push tag" needs them
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
 
-      - name: "Read version from manifest"
-        id: version
+      - name: Check the version and write the notes
+        id: release
+        run: python -m scripts.release "$RUNNER_TEMP/notes.md"
+
+      - name: Check that it can be published
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          PREVIEW: ${{ inputs.preview }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          # Extract version from manifest.json
-          VERSION=$(jq -r '.version' custom_components/mydolphin_plus/manifest.json)
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "📦 Version: $VERSION"
-
-          # Validate version format (vX.Y.Z with optional aN/bN/rcN prerelease)
-          if ! echo "$VERSION" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$'; then
-            echo "❌ ERROR: Invalid version format: $VERSION"
-            echo "Expected format: vX.Y.Z or vX.Y.Z followed by aN, bN or rcN (e.g., v1.0.26 or v1.0.26b3)"
-            exit 1
-          fi
-
-          # Detect prerelease
-          if [[ "$VERSION" =~ (a|b|rc)[0-9]+$ ]]; then
-            echo "prerelease=true" >> $GITHUB_OUTPUT
-            echo "🔶 This will be marked as a prerelease"
+          newest=$(git ls-remote origin "refs/heads/$DEFAULT_BRANCH" | cut -f1)
+          tag=$(git ls-remote origin "refs/tags/$VERSION")
+          if [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
+            problem="Run this on $DEFAULT_BRANCH, not $GITHUB_REF_NAME"
+          elif [ "$newest" != "$GITHUB_SHA" ]; then
+            # Running an old run again would publish the code from back then
+            problem="$DEFAULT_BRANCH has changed. Start a new run, not this one again"
+          elif [ -n "$tag" ]; then
+            # gh would publish whatever the existing tag points at
+            problem="$VERSION is already tagged. Set a new version first"
           else
-            echo "prerelease=false" >> $GITHUB_OUTPUT
-            echo "✅ This will be a stable release"
+            exit 0
           fi
-
-      - name: "Check if tag exists"
-        id: check_tag
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          if git rev-parse "$VERSION" >/dev/null 2>&1; then
-            echo "❌ ERROR: Tag $VERSION already exists"
-            echo "Please update the version in manifest.json or delete the existing tag"
+          if [ "$PREVIEW" = true ]; then
+            echo "::warning::This can't be published. $problem"
+          else
+            echo "::error::$problem"
             exit 1
           fi
-          echo "✅ Tag does not exist, safe to proceed"
 
-      - name: "Create and push tag"
+      - name: Show the version and notes
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.release.outputs.version }}
+          PRERELEASE: ${{ steps.release.outputs.prerelease }}
+          PREVIEW: ${{ inputs.preview }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -a "$VERSION" -m "Release $VERSION"
-          git push origin "$VERSION"
-          echo "🏷️ Created and pushed tag: $VERSION"
+          {
+            echo "# $VERSION"
+            echo "Pre-release: $PRERELEASE. Preview only: $PREVIEW."
+            echo
+            cat "$RUNNER_TEMP/notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: "Generate release notes"
-        id: notes
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        # Read from the environment, so the text can't run as part of the script
+      # Creates the tag and the release together, so neither exists alone
+      - name: Publish
+        if: ${{ !inputs.preview }}
         env:
-          VERSION: ${{ steps.version.outputs.version }}
-          CUSTOM_NOTES: ${{ inputs.custom_notes }}
-        with:
-          script: |
-            const version = process.env.VERSION;
-
-            try {
-              // Generate release notes using GitHub's API
-              const { data } = await github.rest.repos.generateReleaseNotes({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                tag_name: version,
-              });
-
-              // Optionally prepend custom notes
-              const customNotes = process.env.CUSTOM_NOTES.trim();
-              let fullNotes = data.body;
-
-              if (customNotes) {
-                fullNotes = customNotes + '\n\n---\n\n' + data.body;
-              }
-
-              core.setOutput('notes', fullNotes);
-              console.log('✅ Release notes generated successfully');
-            } catch (error) {
-              // Fallback if release notes generation fails
-              console.log('⚠️ Could not generate release notes, using fallback');
-              const customNotes = process.env.CUSTOM_NOTES.trim();
-              const fallbackNotes = customNotes || `Release ${version}`;
-              core.setOutput('notes', fallbackNotes);
-            }
-
-      - name: "Create ZIP file"
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+          PRERELEASE: ${{ steps.release.outputs.prerelease }}
         run: |
-          cd custom_components/mydolphin_plus
-          zip -r ../../mydolphin_plus.zip ./ -x "*.pyc" -x "__pycache__/*" -x "*.pyo"
-          cd ../..
-          echo "📦 ZIP file created:"
-          ls -lh mydolphin_plus.zip
-
-      - name: "Create GitHub Release"
-        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
-        with:
-          tag_name: ${{ steps.version.outputs.version }}
-          name: ${{ steps.version.outputs.version }}
-          body: ${{ steps.notes.outputs.notes }}
-          files: mydolphin_plus.zip
-          draft: ${{ inputs.draft }}
-          prerelease: ${{ steps.version.outputs.prerelease }}
-
-      - name: "Release summary"
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-          TYPE: ${{ steps.version.outputs.prerelease == 'true' && 'Prerelease' || 'Stable' }}
-          DRAFT: ${{ inputs.draft }}
-        run: |
-          echo "## ✅ Release Created Successfully" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- **Version:** $VERSION" >> $GITHUB_STEP_SUMMARY
-          echo "- **Type:** $TYPE" >> $GITHUB_STEP_SUMMARY
-          echo "- **Draft:** $DRAFT" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "[View Release](https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION)" >> $GITHUB_STEP_SUMMARY
+          gh release create "$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --prerelease="$PRERELEASE"

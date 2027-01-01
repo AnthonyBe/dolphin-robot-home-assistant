@@ -60,13 +60,17 @@ To install by hand instead, download the [latest release](https://github.com/Ant
 
 ### Betas
 
-Some versions are published as a beta first, such as v1.4.1b1, to try them on real robots. You only get them if you ask for them:
+Some versions are published as a beta first, such as 1.5.0b1, to try them on real robots. You only get them if you ask for them:
 
 1. Back up Home Assistant.
 2. Open **MyDolphin Plus** in the Marketplace and select **Include pre-releases** in the ⋮ menu. The beta then shows up under **Settings > Updates**, but only while it is newer than the latest normal release.
 3. Install it and restart Home Assistant.
 
 Connect your GitHub account in the Marketplace too, if you haven't. Without it, Home Assistant doesn't check for later versions of an integration added from a link, so you would stay on the beta. It checks every 48 hours and when it starts.
+
+<!-- ha-marketplace:exclude-start -->
+If you copied the files in by hand, Home Assistant shows no updates. Download the beta from the [releases](https://github.com/AnthonyBe/dolphin-robot-home-assistant/releases) and replace the files instead.
+<!-- ha-marketplace:exclude-end -->
 
 The normal release that follows then replaces the beta. To leave earlier, clear **Include pre-releases** and restore the backup, which also undoes your other changes since then. Please report problems as an [issue](https://github.com/AnthonyBe/dolphin-robot-home-assistant/issues), with the version and the diagnostics.
 
