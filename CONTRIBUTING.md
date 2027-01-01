@@ -44,10 +44,10 @@ Run `scripts/lint`, then `uv run python scripts/check.py`, before opening a pull
 | Tests pass, and coverage doesn't drop below the minimum | `scripts/check.py`: pytest |
 | No warnings from our code, and no deprecated or blocking use reported by Home Assistant | `pytest.ini`, `tests/conftest.py`, `tests/test_deprecations.py` |
 | Home Assistant web session, `runtime_data`, native sensor properties, network access only in the managers | pytest: `tests/test_standards.py` |
-| Same version in the manifest, `pyproject.toml` and changelog | `scripts/check.py` |
+| Same version in the manifest, `pyproject.toml` and changelog, in the format below | `scripts/check.py` |
 | Works on the oldest supported and newest Home Assistant, betas included | CI: both test jobs, on every pull request and weekly |
 | Valid manifest, translations and store metadata | CI: hassfest and HACS validation, which runs the Marketplace checks; `tests/test_marketplace.py` |
-| Workflows with limited access, actions pinned to a commit, no values pasted into scripts, and no Git credentials kept by a job that doesn't push | `scripts/check.py`: zizmor; pytest: `tests/test_workflows.py` |
+| Workflows with limited access, actions pinned to a commit, no values pasted into scripts, and no Git credentials kept | `scripts/check.py`: zizmor; pytest: `tests/test_workflows.py` |
 | Complete pull request title and description | CI: `scripts/check_pr.py` |
 | Everything CI can't prove | The template's checklists, and both reviews |
 
@@ -76,20 +76,22 @@ This is a fork of [sebr/dolphin-robot-home-assistant](https://github.com/sebr/do
 
 ## Creating a release
 
-1. Run `scripts/version-bump` on a new branch and pick the bump. Versions look like `v1.0.26` for stable releases and `v1.0.26b3` for betas.
-2. Rename `## Unreleased` (or the beta's heading) in `CHANGELOG.md` to the new version, open a `release: vX.Y.Z` pull request and merge it.
-3. Run the **Release** workflow on `main`, not the release branch, from the Actions tab, or `gh workflow run release.yml --ref main`.
+1. Run `scripts/version-bump` on a new branch and pick the bump. Versions look like `1.5.0` for normal releases and `1.5.0b1` for betas, like Home Assistant's own. Versions up to v1.4.1 began with a `v`. For the first one without it, also remove v1.4.1 from `VERSION` in `scripts/check.py`.
+2. Rename `## Unreleased` (or the beta's heading) in `CHANGELOG.md` to the new version, open a `release: X.Y.Z` pull request and merge it.
+3. Run the **Release** workflow on `main` from the Actions tab. To see the version and notes first, run it with **Only show the version and notes**.
 
-The workflow reads the version from `manifest.json`, fails if that tag exists, tags the commit, builds `mydolphin_plus.zip`, and publishes a GitHub release with generated notes. Versions ending in `aN`, `bN` or `rcN` are marked as prereleases.
+The workflow tags the newest commit on `main` with the version in `manifest.json`, and publishes that changelog section as the notes. It stops if the version is already tagged, doesn't match the changelog, or there are changes under `## Unreleased`. If a run fails, start a new one instead of running it again. Don't create tags or releases by hand: the Marketplace goes by the tag and its pre-release setting, and doesn't warn you if they are wrong.
+
+A ruleset for all tags blocks updates and deletions, so a published version can't change.
 
 ### Betas
 
 Publish a beta first when a change needs a real robot to prove it: signing in, the connection, robot state or commands. Other changes can go straight to a normal release.
 
-- Pick **beta** in `scripts/version-bump`. It numbers them `v1.4.1b1`, `v1.4.1b2` and so on, and **patch** then turns the last one into `v1.4.1`. For a beta of a minor or major version, set it by hand in `manifest.json` and `pyproject.toml`, then run `uv lock`.
-- Follow the steps above. The Release workflow marks the version as a prerelease by itself, so the Marketplace only offers it to people who include pre-releases.
-- Use one changelog section for the whole version. While a beta is out, add new entries to that section and rename its heading for the next beta, and to `v1.4.1` for the normal release.
-- Try it on a robot through the Marketplace: start and stop a clean, use the manual control, and check the log and diagnostics. Say in the release pull request what was tried. Then publish the normal release, and check that its generated notes cover everything since the last normal release, not only since the beta.
+- Pick **beta** in `scripts/version-bump`. It numbers them `1.5.1b1`, `1.5.1b2` and so on, and **patch** then turns the last one into `1.5.1`. For a beta of a minor or major version, set it by hand in `manifest.json` and `pyproject.toml`, then run `uv lock`.
+- Follow the steps above. The workflow marks the version as a pre-release by itself, so the Marketplace only offers it to people who include pre-releases.
+- Use one changelog section for the whole version. While a beta is out, add new entries to that section and rename its heading for the next beta, and to `1.5.1` for the normal release.
+- Try it on a robot through the Marketplace: start and stop a clean, use the manual control, and check the log and diagnostics. Say in the release pull request what was tried. Then publish the normal release.
 
 ## Contributors
 

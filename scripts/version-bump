@@ -7,27 +7,27 @@ cd "$(dirname "$0")/.."
 MANIFEST="custom_components/mydolphin_plus/manifest.json"
 CURRENT=$(python3 -c "import json; print(json.load(open('$MANIFEST'))['version'])")
 
-# Parse current version (vX.Y.Z or vX.Y.ZbN)
-if [[ "$CURRENT" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(b([0-9]+))?$ ]]; then
+# Parse current version (X.Y.Z or X.Y.ZbN; versions up to 1.4.1 began with a "v")
+if [[ "$CURRENT" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+)(b([0-9]+))?$ ]]; then
   MAJOR="${BASH_REMATCH[1]}"
   MINOR="${BASH_REMATCH[2]}"
   PATCH="${BASH_REMATCH[3]}"
   BETA="${BASH_REMATCH[5]}"
 else
-  echo "Error: '$CURRENT' is not a valid version (expected vX.Y.Z or vX.Y.ZbN)."
+  echo "Error: '$CURRENT' is not a valid version (expected X.Y.Z or X.Y.ZbN)."
   exit 1
 fi
 
 # Compute preview versions
-MAJOR_NEW="v$((MAJOR + 1)).0.0"
-MINOR_NEW="v${MAJOR}.$((MINOR + 1)).0"
+MAJOR_NEW="$((MAJOR + 1)).0.0"
+MINOR_NEW="${MAJOR}.$((MINOR + 1)).0"
 if [ -n "$BETA" ]; then
   # Patch on a beta promotes it to the stable release of that version
-  PATCH_NEW="v${MAJOR}.${MINOR}.${PATCH}"
-  BETA_NEW="v${MAJOR}.${MINOR}.${PATCH}b$((BETA + 1))"
+  PATCH_NEW="${MAJOR}.${MINOR}.${PATCH}"
+  BETA_NEW="${MAJOR}.${MINOR}.${PATCH}b$((BETA + 1))"
 else
-  PATCH_NEW="v${MAJOR}.${MINOR}.$((PATCH + 1))"
-  BETA_NEW="v${MAJOR}.${MINOR}.$((PATCH + 1))b1"
+  PATCH_NEW="${MAJOR}.${MINOR}.$((PATCH + 1))"
+  BETA_NEW="${MAJOR}.${MINOR}.$((PATCH + 1))b1"
 fi
 
 echo "Current version: ${CURRENT}"
@@ -62,8 +62,8 @@ with open('$MANIFEST', 'w') as f:
     f.write('\n')
 "
 
-# pyproject.toml has the same version without the "v"
-sed -i.bak "s/^version = \".*\"$/version = \"${NEW_VERSION#v}\"/" pyproject.toml
+# pyproject.toml has the same version
+sed -i.bak "s/^version = \".*\"$/version = \"${NEW_VERSION}\"/" pyproject.toml
 rm pyproject.toml.bak
 uv lock --quiet
 

@@ -60,7 +60,7 @@ To install by hand instead, download the [latest release](https://github.com/Ant
 
 ### Betas
 
-Some versions are published as a beta first, such as v1.4.1b1, to try them on real robots. You only get them if you ask for them:
+Some versions are published as a beta first, such as 1.5.0b1, to try them on real robots. You only get them if you ask for them:
 
 1. Back up Home Assistant.
 2. Open **MyDolphin Plus** in the Marketplace and select **Include pre-releases** in the ⋮ menu. The beta then shows up under **Settings > Updates**, but only while it is newer than the latest normal release.

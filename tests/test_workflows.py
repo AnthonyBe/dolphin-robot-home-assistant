@@ -11,8 +11,6 @@ import yaml
 WORKFLOWS = sorted((Path(__file__).parents[1] / ".github" / "workflows").glob("*.y*ml"))
 # Jobs that need more than read access
 JOB_ACCESS = {("release.yml", "release"): {"contents": "write"}}
-# Jobs that push with the checkout's credentials. zizmor allows any job that asks
-KEEPS_CREDENTIALS = {("release.yml", "release")}
 PINNED = re.compile(r"[\w.-]+(/[\w.-]+)+@[0-9a-f]{40}")
 
 
@@ -31,7 +29,8 @@ def test_workflow_is_hardened(path: Path) -> None:
         for step in job["steps"]:
             if step.get("uses", "").startswith("actions/checkout@"):
                 keeps = step.get("with", {}).get("persist-credentials", True)
-                assert keeps is ((path.name, name) in KEEPS_CREDENTIALS), name
+                # zizmor allows any job that asks to keep them
+                assert keeps is False, name
 
     for step in steps:
         if uses := step.get("uses"):
