@@ -59,11 +59,9 @@ def check_versions() -> tuple[bool, str]:
     released = re.search(
         r"^## (v?\d.*?)\s*$", (ROOT / "CHANGELOG.md").read_text("utf-8"), re.MULTILINE
     )
-    # Python versions have no "v"
-    prefix = "v" if version.startswith("v") else ""
     versions = {
         "manifest.json": version,
-        "pyproject.toml": f"{prefix}{pyproject['project']['version']}",
+        "pyproject.toml": pyproject["project"]["version"],
         "CHANGELOG.md": released.group(1) if released else "none",
     }
     if len(set(versions.values())) == 1:
