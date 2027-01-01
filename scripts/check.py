@@ -22,6 +22,7 @@ MIN_COVERAGE = 88
 CHECKS = {
     "Ruff lint": ["ruff", "check", "."],
     "Ruff format": ["ruff", "format", "--check", "."],
+    "Mypy strict": ["mypy"],
     "Pytest": [
         "pytest",
         "--cov=custom_components.mydolphin_plus",

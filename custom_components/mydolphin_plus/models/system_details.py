@@ -1,3 +1,5 @@
+from typing import Any
+
 from homeassistant.components.vacuum import VacuumActivity
 from homeassistant.const import ATTR_MODE
 
@@ -33,10 +35,10 @@ from custom_components.mydolphin_plus.common.robot_state import RobotState
 
 class SystemDetails:
     _is_updated: bool
-    _data: dict
+    _data: dict[str, Any]
     _supported_activities: list[str]
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._is_updated = False
         self._data = {}
         self._supported_activities = list(JoystickDirection)
@@ -46,24 +48,40 @@ class SystemDetails:
         return self._is_updated
 
     @property
-    def data(self) -> dict:
+    def data(self) -> dict[str, Any]:
         return self._data
 
     @property
     def calculated_state(self) -> CalculatedState:
-        return self._data.get(ATTR_CALCULATED_STATUS, CalculatedState.OFF)
+        calculated_state: CalculatedState = self._data.get(
+            ATTR_CALCULATED_STATUS, CalculatedState.OFF
+        )
+
+        return calculated_state
 
     @property
     def vacuum_state(self) -> VacuumActivity:
-        return self._data.get(ATTR_VACUUM_STATE, VacuumActivity.DOCKED)
+        vacuum_state: VacuumActivity = self._data.get(
+            ATTR_VACUUM_STATE, VacuumActivity.DOCKED
+        )
+
+        return vacuum_state
 
     @property
     def power_unit_state(self) -> PowerSupplyState:
-        return self._data.get(ATTR_POWER_SUPPLY_STATE, PowerSupplyState.OFF)
+        power_unit_state: PowerSupplyState = self._data.get(
+            ATTR_POWER_SUPPLY_STATE, PowerSupplyState.OFF
+        )
+
+        return power_unit_state
 
     @property
     def robot_state(self) -> RobotState:
-        return self._data.get(ATTR_ROBOT_STATE, RobotState.NOT_CONNECTED)
+        robot_state: RobotState = self._data.get(
+            ATTR_ROBOT_STATE, RobotState.NOT_CONNECTED
+        )
+
+        return robot_state
 
     @property
     def robot_type(self) -> str | None:
@@ -78,7 +96,7 @@ class SystemDetails:
         return self.activity in self._supported_activities
 
     @property
-    def activity(self) -> str:
+    def activity(self) -> str | None:
         return self._data.get(ATTR_ACTIVITY)
 
     @property
@@ -87,13 +105,15 @@ class SystemDetails:
 
     @property
     def turn_on_count(self) -> int:
-        return self._data.get(ATTR_TURN_ON_COUNT, 0)
+        turn_on_count: int = self._data.get(ATTR_TURN_ON_COUNT, 0)
+
+        return turn_on_count
 
     @property
     def time_zone(self) -> str | None:
         return self._data.get(ATTR_TIME_ZONE)
 
-    def update(self, aws_data: dict) -> bool:
+    def update(self, aws_data: dict[str, Any]) -> bool:
         new_data = self._get_updated_data(aws_data)
 
         changed_keys = [key for key in new_data if new_data[key] != self._data.get(key)]
@@ -107,7 +127,7 @@ class SystemDetails:
         return was_changed
 
     @staticmethod
-    def _get_updated_data(aws_data: dict):
+    def _get_updated_data(aws_data: dict[str, Any]) -> dict[str, Any]:
         system_state = aws_data.get(DATA_SECTION_SYSTEM_STATE, {})
         power_supply_state = system_state.get(
             DATA_SYSTEM_STATE_PWS_STATE, PowerSupplyState.OFF.value
