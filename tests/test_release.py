@@ -104,7 +104,9 @@ def test_other_formats_are_refused(project: Path, version: str) -> None:
         ("## {version}\n\n- New\n\n## \\[Unreleased\\]\n\n- Old\n", "Unreleased"),
         ("## {version}\n\n## 2.2.0\n\n- Old\n", "nothing about"),
         ("## {version}\n\n### Fixed\n\n### Changed\n", "nothing about"),
-        ("## {version}\n\n<!--\nTODO\n-->\n", "only have headings"),
+        ("## {version}\n\n<!--\nTODO\n-->\n", "has a comment"),
+        ("<!--\n## {version}\n\n- Draft\n\n## 2.2.0\n-->\n", "has a comment"),
+        ("## {version}\n\n- New\n\n## 2 new modes\n\n- Old\n", "Use ###"),
         ("## {version}\n\n```md\n## 2.2.0\n```\n", "only have headings"),
         ("## {version}\n\n- New\n\n# Unreleased\n\n- Old\n", "Unreleased"),
         ("## {version}\n\n- New\n\n ## Unreleased\n\n- Old\n", "Unreleased"),
@@ -138,7 +140,6 @@ def test_unusable_changelog_is_refused(
         "> quote",
         "| a | b |",
         "<details>",
-        "text <!-- hidden",
         "[a]: https://a",
         "===",
         "---",
@@ -169,10 +170,15 @@ def test_wrapped_line_can_start_with_a_symbol(start: str) -> None:
 def test_newest_changelog_section_can_be_published() -> None:
     """Shows a problem in the pull request instead of at the release."""
     changelog = (REPOSITORY / "CHANGELOG.md").read_text("utf-8")
-    heading, text, _ = release.newest_section(changelog)
+    version, text, _ = release.newest_section(changelog)
+    if version == "Unreleased":
+        # As the release pull request will rename it
+        version = "99.0.0"
+        changelog = changelog.replace("## Unreleased", f"## {version}", 1)
 
-    assert heading
-    assert release.join_lines(text).split() == text.split()
+    notes = release.release_notes(changelog, version)
+
+    assert " ".join(text.split()) in " ".join(notes.split())
 
 
 @pytest.mark.parametrize(

@@ -68,6 +68,8 @@ Some versions are published as a beta first, such as 1.5.0b1, to try them on rea
 
 Connect your GitHub account in the Marketplace too, if you haven't. Without it, Home Assistant doesn't check for later versions of an integration added from a link, so you would stay on the beta. It checks every 48 hours and when it starts.
 
+If you copied the files in by hand, Home Assistant shows no updates. Download the beta from the [releases](https://github.com/AnthonyBe/dolphin-robot-home-assistant/releases) and replace the files instead.
+
 The normal release that follows then replaces the beta. To leave earlier, clear **Include pre-releases** and restore the backup, which also undoes your other changes since then. Please report problems as an [issue](https://github.com/AnthonyBe/dolphin-robot-home-assistant/issues), with the version and the diagnostics.
 
 ### Set up in Home Assistant

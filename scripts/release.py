@@ -51,10 +51,8 @@ def join_lines(text: str) -> str:
         after_text = bool(lines and lines[-1]) and not HEADING.match(lines[-1])
         if not line.strip():
             lines.append("")
-        elif (
-            UNSUPPORTED.match(line)
-            or "<!--" in re.sub(r"`[^`]*`", "", line)
-            or (line[0].isspace() and not ITEM.match(line) and not after_text)
+        elif UNSUPPORTED.match(line) or (
+            line[0].isspace() and not ITEM.match(line) and not after_text
         ):
             raise ValueError(
                 "Release notes can only have headings (###), lists and plain "
@@ -69,6 +67,8 @@ def join_lines(text: str) -> str:
 
 def release_notes(changelog: str, version: str) -> str:
     """Return the notes for the version, which must be the changelog's newest."""
+    if "<!--" in re.sub(r"`[^`\n]*`", "", changelog):
+        raise ValueError("CHANGELOG.md has a comment, which could hide changes")
     if UNRELEASED.search(changelog):
         raise ValueError("CHANGELOG.md still has changes under Unreleased")
     newest, text, following = newest_section(changelog)
@@ -78,7 +78,9 @@ def release_notes(changelog: str, version: str) -> str:
             f"not {version}"
         )
     number = re.escape(version.split("b", maxsplit=1)[0].rstrip("-"))
-    if following and not re.match(rf"(?!v?{number}(?![\d.]))v?\d", following):
+    if following and not re.match(
+        rf"(?!v?{number}(?![\d.]))v?\d+\.\d+\.\d+\S*( to \S+)?$", following
+    ):
         raise ValueError(
             f"The heading after {version} in CHANGELOG.md is {following}. It should "
             "be the version before, as the notes stop there. Use ### inside a "
