@@ -46,7 +46,7 @@ Run `scripts/lint`, then `uv run python scripts/check.py`, before opening a pull
 | Same version in the manifest, `pyproject.toml` and changelog | `scripts/check.py` |
 | Works on the oldest supported and newest Home Assistant, betas included | CI: both test jobs, on every pull request and weekly |
 | Valid manifest, translations and store metadata | CI: hassfest and HACS validation, which runs the Marketplace checks; `tests/test_marketplace.py` |
-| Workflows with limited access, actions pinned to a commit and no values pasted into scripts | pytest: `tests/test_workflows.py` |
+| Workflows with limited access, actions pinned to a commit, no values pasted into scripts, and no Git credentials kept by a job that doesn't push | `scripts/check.py`: zizmor; pytest: `tests/test_workflows.py` |
 | Complete pull request title and description | CI: `scripts/check_pr.py` |
 | Everything CI can't prove | The template's checklists, and both reviews |
 
