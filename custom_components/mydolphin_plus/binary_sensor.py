@@ -1,10 +1,12 @@
 import logging
+from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ICON, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .common.base_entity import MyDolphinPlusBaseEntity, async_setup_entities
 from .common.consts import ATTR_ATTRIBUTES, ATTR_IS_ON, SIGNAL_DEVICE_NEW
@@ -15,10 +17,12 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities
-):
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
     @callback
-    def _async_device_new(entry_id: str):
+    def _async_device_new(entry_id: str) -> None:
         if entry.entry_id != entry_id:
             return
 
@@ -42,16 +46,16 @@ class MyDolphinPlusBinarySensorEntity(MyDolphinPlusBaseEntity, BinarySensorEntit
         self,
         entity_description: MyDolphinPlusBinarySensorEntityDescription,
         coordinator: MyDolphinPlusCoordinator,
-    ):
+    ) -> None:
         super().__init__(entity_description, coordinator)
 
         self._attr_device_class = entity_description.device_class
 
-    def update_component(self, data):
+    def update_component(self, data: dict[str, Any] | None) -> None:
         """Fetch new state parameters for the sensor."""
         if data is not None:
             is_on = data.get(ATTR_IS_ON)
-            attributes = data.get(ATTR_ATTRIBUTES)
+            attributes = data.get(ATTR_ATTRIBUTES) or {}
             icon = data.get(ATTR_ICON)
 
             self._attr_is_on = is_on

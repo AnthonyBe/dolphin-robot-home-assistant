@@ -219,8 +219,8 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         self._load_signal_handlers()
 
     @property
-    def robot_name(self):
-        robot_name = self.api_data.get(DATA_ROBOT_NAME)
+    def robot_name(self) -> str:
+        robot_name: str | None = self.api_data.get(DATA_ROBOT_NAME)
 
         if robot_name is None or robot_name == "":
             robot_name = DEFAULT_NAME
@@ -274,7 +274,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         await self.initialize()
 
-    async def terminate(self):
+    async def terminate(self) -> None:
         """Close both connections; any retry still waiting gives up."""
         self._is_terminated = True
         self._mqtt_debouncer.async_shutdown()
@@ -282,7 +282,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         await self._aws_client.close()
         await self._api.terminate()
 
-    async def initialize(self):
+    async def initialize(self) -> None:
         self._build_data_mapping()
 
         self._create_power_supply_device()

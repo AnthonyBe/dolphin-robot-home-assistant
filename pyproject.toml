@@ -33,21 +33,9 @@ explicit_package_bases = true
 # Name each module, as a wildcard would let new files through
 [[tool.mypy.overrides]]
 module = [
-    "custom_components.mydolphin_plus",
-    "custom_components.mydolphin_plus.binary_sensor",
-    "custom_components.mydolphin_plus.button",
-    "custom_components.mydolphin_plus.common.base_entity",
-    "custom_components.mydolphin_plus.config_flow",
-    "custom_components.mydolphin_plus.light",
     "custom_components.mydolphin_plus.managers.aws_client",
     "custom_components.mydolphin_plus.managers.config_manager",
     "custom_components.mydolphin_plus.managers.coordinator",
-    "custom_components.mydolphin_plus.managers.flow_manager",
     "custom_components.mydolphin_plus.managers.rest_api",
-    "custom_components.mydolphin_plus.number",
-    "custom_components.mydolphin_plus.remote",
-    "custom_components.mydolphin_plus.select",
-    "custom_components.mydolphin_plus.sensor",
-    "custom_components.mydolphin_plus.vacuum",
 ]
 ignore_errors = true
