@@ -68,7 +68,7 @@ def _async_device_as_dict(
     """Represent a device and its entities as a dictionary."""
     entity_registry = er.async_get(hass)
 
-    data = {}
+    data: dict[str, Any] = {}
 
     if ha_device:
         data["home_assistant"] = {

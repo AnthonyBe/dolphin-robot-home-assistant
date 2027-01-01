@@ -6,7 +6,7 @@ class RobotFamily(StrEnum):
     M700 = "M700"
 
     @staticmethod
-    def from_string(text: str | None):
+    def from_string(text: str | None) -> RobotFamily:
         value = RobotFamily.ALL
 
         all_options: list[str] = list(RobotFamily)

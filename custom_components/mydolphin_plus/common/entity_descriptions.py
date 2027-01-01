@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -90,7 +90,7 @@ class MyDolphinPlusRemoteEntityDescription(
 
     platform: Platform | None = Platform.REMOTE
     features: RemoteEntityFeature = RemoteEntityFeature(0)
-    activity_list: list[str] = ()
+    activity_list: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)

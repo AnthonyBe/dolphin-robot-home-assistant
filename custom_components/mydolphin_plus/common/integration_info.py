@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Self
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -16,13 +16,13 @@ _LOGGER = logging.getLogger(__name__)
 class IntegrationInfo:
     """Handles integration name and version information."""
 
-    _instance: IntegrationInfo | None = None
+    _instance: Self | None = None
     _name: str | None = None
     _version: str | None = None
     _user_agent: str | None = None
     _initialized: bool = False
 
-    def __new__(cls):
+    def __new__(cls) -> Self:
         """Singleton pattern - return the same instance."""
         if cls._instance is None:
             cls._instance = super().__new__(cls)
@@ -34,7 +34,7 @@ class IntegrationInfo:
             return  # Already initialized
 
         name = "unknown"
-        version = "unknown"
+        version: str | None = "unknown"
         user_agent = "unknown"
         is_initialized = False
 
@@ -58,7 +58,7 @@ class IntegrationInfo:
         """Get integration version."""
         return self._version
 
-    def set_user_agent(self, headers: dict) -> None:
+    def set_user_agent(self, headers: dict[str, Any]) -> None:
         """
         Set User-Agent header if name and version are available.
 
