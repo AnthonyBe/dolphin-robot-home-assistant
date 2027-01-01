@@ -75,5 +75,5 @@ Tests live in `tests/` and use pytest with `pytest-homeassistant`, whose version
 
 - ruff with the `ALL` rule set (target Python 3.14); run `scripts/lint` before committing
 - `.ruff.toml` lists rules the inherited code still breaks under `per-file-ignores` for `custom_components/**`. New code should pass them anyway; remove a rule from that list once the code is clean
-- Type hints on all new code. mypy is strict, except in the modules that `pyproject.toml` lists; remove a module from that list once it passes
+- Type hints on all code. mypy is strict for the whole integration
 - Follow Home Assistant integration patterns; see the `home-assistant-integration-knowledge` skill. Upstream keeps its own skills in `.cursor/skills/`; `.claude/skills/` links to them

@@ -27,14 +27,20 @@ def test_missing_zizmor_fails_without_stopping(
     assert "uv sync" in detail
 
 
-def test_modules_without_strict_typing_are_named_one_by_one() -> None:
-    """A wildcard would let new files through, and old names would pile up."""
+def test_every_module_is_strictly_typed() -> None:
+    """No setting or comment may quietly leave out a module or an error."""
+    package = ROOT / "custom_components" / "mydolphin_plus"
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    mypy = config["tool"]["mypy"]
 
-    for override in config["tool"]["mypy"]["overrides"]:
-        for module in override["module"]:
-            path = ROOT.joinpath(*module.split("."))
-
-            assert path.with_suffix(".py").is_file() or (
-                path.is_dir() and (path / "__init__.py").stat().st_size > 0
-            ), f"{module} is not a module"
+    assert mypy["strict"]
+    assert mypy["files"] == ["custom_components/mydolphin_plus"]
+    assert set(mypy) == {"strict", "files", "explicit_package_bases", "overrides"}
+    # Mypy reads these before pyproject.toml
+    assert not any((ROOT / name).exists() for name in ("mypy.ini", ".mypy.ini"))
+    for path in package.rglob("*.py"):
+        assert "# mypy:" not in path.read_text(encoding="utf-8"), path
+    for override in mypy["overrides"]:
+        # Only for packages that have no type information
+        assert set(override) == {"module", "ignore_missing_imports"}
+        assert not any(name.startswith("custom") for name in override["module"])
