@@ -3,6 +3,7 @@ import logging
 import os
 import sys
 from datetime import datetime
+from typing import Any
 
 from cryptography.fernet import InvalidToken
 from homeassistant.components.diagnostics import async_redact_data
@@ -38,18 +39,23 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class ConfigManager:
-    _data: dict | None
+    # Not set until they load, so using them too early fails instead of
+    # reading or saving nothing
+    _data: dict[str, Any]
+    _translations: dict[str, str]
+
     _config_data: ConfigData
 
-    _store: Store | None
-    _translations: dict | None
+    _store: Store[dict[str, dict[str, Any]]] | None
     _entry_title: str
-    _entry_id: str
+    _entry_id: str | None
 
     _is_set_up_mode: bool
     _is_initialized: bool
 
-    def __init__(self, hass: HomeAssistant | None, entry: ConfigEntry | None = None):
+    def __init__(
+        self, hass: HomeAssistant | None, entry: ConfigEntry | None = None
+    ) -> None:
         self._hass = hass
         self._entry = entry
         self._entry_id = None if entry is None else entry.entry_id
@@ -57,16 +63,12 @@ class ConfigManager:
 
         self._config_data = ConfigData()
 
-        self._data = None
-
         self._store = None
-        self._translations = None
 
         self._is_set_up_mode = entry is None
         self._is_initialized = False
-        self._is_home_assistant = hass is not None
 
-        if self._is_home_assistant:
+        if hass is not None:
             self._store = Store(
                 hass, STORAGE_VERSION, CONFIGURATION_FILE, encoder=JSONEncoder
             )
@@ -79,12 +81,16 @@ class ConfigManager:
 
     @property
     def entry(self) -> ConfigEntry:
+        """The config entry; only the manual test scripts run without one."""
         entry = self._entry
+
+        if entry is None:
+            raise RuntimeError("There is no config entry")
 
         return entry
 
     @property
-    def entry_id(self) -> str:
+    def entry_id(self) -> str | None:
         entry_id = self._entry_id
 
         return entry_id
@@ -121,17 +127,19 @@ class ConfigManager:
 
     @property
     def last_token_fetch(self) -> float:
-        timestamp = self._data.get(STORAGE_DATA_LAST_TOKEN_FETCH, 0) or 0
+        timestamp: float = self._data.get(STORAGE_DATA_LAST_TOKEN_FETCH, 0) or 0
         return timestamp
 
     @property
     def last_aws_credentials_fetch(self) -> float:
-        timestamp = self._data.get(STORAGE_DATA_LAST_AWS_CREDENTIALS_FETCH, 0) or 0
+        timestamp: float = (
+            self._data.get(STORAGE_DATA_LAST_AWS_CREDENTIALS_FETCH, 0) or 0
+        )
         return timestamp
 
     @property
     def aws_credentials_expiry(self) -> float:
-        expiry = self._data.get(AWS_CREDENTIALS_EXPIRY, 0) or 0
+        expiry: float = self._data.get(AWS_CREDENTIALS_EXPIRY, 0) or 0
         return expiry
 
     @property
@@ -140,7 +148,7 @@ class ConfigManager:
         return self._data.get(STORAGE_DATA_OFFLINE_SINCE)
 
     @property
-    def _token_details(self):
+    def _token_details(self) -> dict[str, Any]:
         token_details = {
             token_param: self._data.get(token_param) for token_param in TOKEN_PARAMS
         }
@@ -159,7 +167,7 @@ class ConfigManager:
 
         return config_data
 
-    async def initialize(self, entry_config: dict):
+    async def initialize(self, entry_config: dict[str, Any]) -> None:
         try:
             await self._load()
 
@@ -190,7 +198,7 @@ class ConfigManager:
             self._is_initialized = False
 
             exc_type, exc_obj, tb = sys.exc_info()
-            line_number = tb.tb_lineno
+            line_number = tb.tb_lineno if tb else None
 
             _LOGGER.error(
                 f"Failed to initialize configuration manager, Error: {ex}, Line: {line_number}"
@@ -221,14 +229,15 @@ class ConfigManager:
     def get_entity_name(
         self,
         entity_description: MyDolphinPlusEntityDescription,
-        device_name: str | None,
+        device_name: str,
     ) -> str:
         entity_key = entity_description.key
 
         platform = entity_description.platform
+        name = entity_description.name
 
         translated_name = self.get_translation(
-            platform, entity_key, CONF_NAME, entity_description.name
+            platform, entity_key, CONF_NAME, name if isinstance(name, str) else None
         )
 
         entity_name = (
@@ -239,7 +248,7 @@ class ConfigManager:
 
         return entity_name
 
-    async def reset_login_details(self):
+    async def reset_login_details(self) -> None:
         # Reset login-related tokens, but preserve motor_unit_serial
         # so we can re-attach to the same robot after re-authentication
         for token_param in TOKEN_PARAMS:
@@ -248,14 +257,14 @@ class ConfigManager:
 
         await self._save()
 
-    async def invalidate_id_token(self):
+    async def invalidate_id_token(self) -> None:
         """Discard only the short-lived IdToken, retaining the refresh token."""
         self._data[STORAGE_DATA_ID_TOKEN] = None
         self._data[STORAGE_DATA_ID_TOKEN_EXPIRES_AT] = 0
 
         await self._save()
 
-    async def _validate_cached_credentials(self):
+    async def _validate_cached_credentials(self) -> None:
         """Clear stale AWS cache metadata without clearing Cognito login tokens."""
         last_fetch = self._data.get(STORAGE_DATA_LAST_AWS_CREDENTIALS_FETCH, 0) or 0
         expiry = self._data.get(AWS_CREDENTIALS_EXPIRY, 0) or 0
@@ -275,7 +284,7 @@ class ConfigManager:
         id_token: str,
         refresh_token: str | None,
         expires_at: float,
-    ):
+    ) -> None:
         self._data[STORAGE_DATA_ID_TOKEN] = id_token
         if refresh_token is not None:
             # REFRESH_TOKEN_AUTH does not return a new RefreshToken; only overwrite
@@ -286,27 +295,27 @@ class ConfigManager:
 
         await self._save()
 
-    async def update_serial_number(self, serial_number: str):
+    async def update_serial_number(self, serial_number: str) -> None:
         self._data[STORAGE_DATA_SERIAL_NUMBER] = serial_number
 
         await self._save()
 
-    async def update_motor_unit_serial(self, motor_unit_serial: str):
+    async def update_motor_unit_serial(self, motor_unit_serial: str) -> None:
         self._data[STORAGE_DATA_MOTOR_UNIT_SERIAL] = motor_unit_serial
 
         await self._save()
 
-    async def update_last_token_fetch(self, timestamp: float):
+    async def update_last_token_fetch(self, timestamp: float) -> None:
         if timestamp is not None:
             self._data[STORAGE_DATA_LAST_TOKEN_FETCH] = timestamp
             await self._save()
 
-    async def update_last_aws_credentials_fetch(self, timestamp: float):
+    async def update_last_aws_credentials_fetch(self, timestamp: float) -> None:
         if timestamp is not None:
             self._data[STORAGE_DATA_LAST_AWS_CREDENTIALS_FETCH] = timestamp
             await self._save()
 
-    async def update_aws_credentials_expiry(self, expiry: float):
+    async def update_aws_credentials_expiry(self, expiry: float) -> None:
         if expiry is not None:
             self._data[AWS_CREDENTIALS_EXPIRY] = expiry
             await self._save()
@@ -317,25 +326,16 @@ class ConfigManager:
 
         await self._save()
 
-    def get_debug_data(self) -> dict:
-        data = self._config_data.to_dict()
+    def get_debug_data(self) -> dict[str, Any]:
+        return {**self._config_data.to_dict(), **self._data}
 
-        for key in self._data:
-            data[key] = self._data[key]
+    async def _load(self) -> None:
+        data = await self._load_config_from_file()
 
-        return data
+        _LOGGER.info(f"loaded: {async_redact_data(data, TO_REDACT)}")
+        should_save = data is None
 
-    async def _load(self):
-        self._data = None
-
-        await self._load_config_from_file()
-
-        _LOGGER.info(f"loaded: {async_redact_data(self._data, TO_REDACT)}")
-        should_save = False
-
-        if self._data is None:
-            should_save = True
-            self._data = {}
+        self._data = {} if data is None else data
 
         default_configuration = self._get_defaults()
         _LOGGER.info(f"default_configuration: {default_configuration}")
@@ -360,7 +360,7 @@ class ConfigManager:
         await self._validate_cached_credentials()
 
     @staticmethod
-    def _get_defaults() -> dict:
+    def _get_defaults() -> dict[str, Any]:
         data = {
             STORAGE_DATA_LAST_TOKEN_FETCH: 0,
             STORAGE_DATA_LAST_AWS_CREDENTIALS_FETCH: 0,
@@ -369,22 +369,23 @@ class ConfigManager:
 
         return data
 
-    async def _load_config_from_file(self):
-        if self._is_home_assistant:
+    async def _load_config_from_file(self) -> dict[str, Any] | None:
+        data: dict[str, Any] | None = None
+
+        if self._store is not None:
             store_data = await self._store.async_load()
 
-            if store_data is not None:
-                self._data = store_data.get(self._entry_id)
+            if store_data is not None and self._entry_id is not None:
+                data = store_data.get(self._entry_id)
 
-        else:
-            if not os.path.exists("config.json"):
-                return
-
+        elif os.path.exists("config.json"):
             with open("config.json") as f:
-                self._data = json.load(f)
+                data = json.load(f)
 
-    async def remove(self, entry_id: str):
-        if self._is_home_assistant:
+        return data
+
+    async def remove(self, entry_id: str) -> None:
+        if self._store is not None:
             store_data = await self._store.async_load()
 
             if store_data is not None and entry_id in store_data:
@@ -393,15 +394,17 @@ class ConfigManager:
 
                 await self._store.async_save(data)
 
-    async def _save(self):
-        if self._is_home_assistant:
+    async def _save(self) -> None:
+        if self._store is not None:
             should_save = False
             store_data = await self._store.async_load()
 
             if store_data is None:
                 store_data = {}
 
-            entry_data = store_data.get(self._entry_id, {})
+            entry_data = (
+                {} if self._entry_id is None else store_data.get(self._entry_id, {})
+            )
 
             _LOGGER.debug(
                 "Storing config data: "
