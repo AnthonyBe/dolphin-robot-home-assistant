@@ -13,7 +13,6 @@ from scripts import check, release
 
 REPOSITORY = check.ROOT
 WORKFLOW = REPOSITORY / ".github" / "workflows" / "release.yml"
-
 CHANGELOG = """# Changelog
 
 ## {version}
@@ -29,11 +28,6 @@ CHANGELOG = """# Changelog
 
 A paragraph that
 wraps too.
-
-```yaml
-key: value
-other: value
-```
 
 1. First
 2. Second
@@ -75,7 +69,6 @@ def test_normal_release(project: Path) -> None:
         "- Another entry\n"
         "  - A nested one that wraps.\n\n"
         "A paragraph that wraps too.\n\n"
-        "```yaml\nkey: value\nother: value\n```\n\n"
         "1. First\n2. Second\n"
     )
 
@@ -105,29 +98,29 @@ def test_other_formats_are_refused(project: Path, version: str) -> None:
 @pytest.mark.parametrize(
     ("changelog", "reason"),
     [
-        (
-            "# Changelog\n\n## Unreleased\n\n- New\n\n## {version}\n\n- Old\n",
-            "Unreleased",
-        ),
-        (
-            "# Changelog\n\n## {version}\n\n- New\n\n## Unreleased\n\n- Old\n",
-            "Unreleased",
-        ),
-        ("# Changelog\n\n## {version}\n\n## 2.2.0\n\n- Old\n", "nothing about"),
-        ("# Changelog\n\n## {version}\n\n### Fixed\n", "nothing about"),
-        (
-            "# Changelog\n\n## {version}\n\n### Fixed\n\n### Changed\n",
-            "nothing about",
-        ),
-        ("# Changelog\n\n## {version}\n\n<!--\nTODO\n-->\n", "has a comment"),
-        ("<!--\n```\n-->\n\n## {version}\n\n- New\n", "has a comment"),
-        ("# Changelog\n\n## {version} - 2027-01-01\n\n- New\n", "2.3.0 - 2027-01-01"),
-        ("# Changelog\n\n## Notes\n\n## {version}\n\n- New\n", "heading in"),
-        ("# Changelog\n\n## 2.2.0\n\n- Old\n", "CHANGELOG.md 2.2.0"),
+        ("## Unreleased\n\n- New\n\n## {version}\n\n- Old\n", "Unreleased"),
+        ("## {version}\n\n- New\n\n## Unreleased\n\n- Old\n", "Unreleased"),
+        ("## {version}\n\n- New\n\n## [Unreleased]\n\n- Old\n", "Unreleased"),
+        ("## {version}\n\n- New\n\n## \\[Unreleased\\]\n\n- Old\n", "Unreleased"),
+        ("## {version}\n\n## 2.2.0\n\n- Old\n", "nothing about"),
+        ("## {version}\n\n### Fixed\n\n### Changed\n", "nothing about"),
+        ("## {version}\n\n<!--\nTODO\n-->\n", "only have headings"),
+        ("## {version}\n\n```md\n## 2.2.0\n```\n", "only have headings"),
+        ("## {version}\n\n- New\n\n# Unreleased\n\n- Old\n", "Unreleased"),
+        ("## {version}\n\n- New\n\n ## Unreleased\n\n- Old\n", "Unreleased"),
+        ("Unreleased\n---\n\n- New\n\n## {version}\n\n- Old\n", "Unreleased"),
+        ("## {version}\n\n### Fixed\n\n- \n", "nothing about"),
+        ("## {version}\n\n###\n", "nothing about"),
+        ("## {version}\n\n- New\n\n## Breaking changes\n\n- Old\n", "Use ###"),
+        ("## {version}\n\n- New\n\n## 2.3.0b1\n\n- Old\n", "one section"),
+        ("## {version}\n\n- New\n\n## 2.3.0-beta1\n\n- Old\n", "one section"),
+        ("## {version} - 2027-01-01\n\n- New\n", "2.3.0 - 2027-01-01"),
+        ("## Notes\n\n## {version}\n\n- New\n", "heading in"),
+        ("## 2.2.0\n\n- Old\n", "CHANGELOG.md 2.2.0"),
         ("# Changelog\n", "CHANGELOG.md none"),
     ],
 )
-def test_incomplete_changelog_is_refused(
+def test_unusable_changelog_is_refused(
     project: Path, capsys: pytest.CaptureFixture[str], changelog: str, reason: str
 ) -> None:
     _write(project, "2.3.0", changelog)
@@ -138,35 +131,80 @@ def test_incomplete_changelog_is_refused(
 
 
 @pytest.mark.parametrize(
-    "text",
+    "line",
     [
-        "~~~\na\nb\n~~~\nafter",
-        "````\n```\na\nb\n```\n````",
-        "1) a\n2) b",
-        "| a |\n| - |\n| b |",
-        "[a]: https://a\n[b]: https://b",
-        "Title\n===\nNext",
-        "Title\n---\nNext",
-        "a\n\n___\nb",
-        "<!-- a -->\nb",
-        "forced  \nbreak",
-        "forced\\\nbreak",
-        "<details>\n<summary>a</summary>",
+        "```",
+        "  ~~~",
+        "> quote",
+        "| a | b |",
+        "<details>",
+        "text <!-- hidden",
+        "[a]: https://a",
+        "===",
+        "---",
+        "# Title",
+        " ### Title",
+        "forced  ",
+        "forced\\",
     ],
 )
-def test_other_markdown_keeps_its_lines(text: str) -> None:
-    assert release.unwrap(text) == text
+def test_other_markdown_is_refused(line: str) -> None:
+    """Joining lines could break it, so say which line to change."""
+    with pytest.raises(ValueError, match="only have headings"):
+        release.join_lines(f"- New\n{line}\nmore")
 
 
-@pytest.mark.parametrize("start", ["**bold**", "#16", "*x*", "-1", "`code`"])
+def test_indented_code_is_refused() -> None:
+    with pytest.raises(ValueError, match="only have headings"):
+        release.join_lines("Text\n\n    code\n    more")
+
+
+@pytest.mark.parametrize(
+    "start", ["**bold**", "#16", "*x*", "-1", "`code`", "`<!--`", "[a](b)", "_x_"]
+)
 def test_wrapped_line_can_start_with_a_symbol(start: str) -> None:
-    assert release.unwrap(f"- a\n  {start} b\n  c") == f"- a {start} b c"
+    assert release.join_lines(f"- a\n  {start} b\n  c") == f"- a {start} b c"
 
 
-def test_this_changelog_keeps_every_word() -> None:
+def test_newest_changelog_section_can_be_published() -> None:
+    """Shows a problem in the pull request instead of at the release."""
     changelog = (REPOSITORY / "CHANGELOG.md").read_text("utf-8")
+    heading, text, _ = release.newest_section(changelog)
 
-    assert release.unwrap(changelog).split() == changelog.split()
+    assert heading
+    assert release.join_lines(text).split() == text.split()
+
+
+@pytest.mark.parametrize(
+    ("version", "following", "allowed"),
+    [
+        ("2.3.0", "2.2.9", True),
+        ("2.3.0b2", "2.2.0", True),
+        ("2.3.0b2", "2.3.0b1", False),
+        ("2.3.1", "2.3.0", True),
+        ("2.3.1", "2.3.10", True),
+        ("1.4.2", "v1.4.1", True),
+        ("4.2.0-beta2", "4.1.4-beta1", True),
+        ("4.2.0-beta2", "4.2.0-beta1", False),
+        ("4.2.0", "4.2.0-beta1", False),
+    ],
+)
+def test_section_before_must_be_another_version(
+    version: str, following: str, allowed: bool
+) -> None:
+    changelog = f"## {version}\n\n- Use unreleased code\n\n## {following}\n\n- Old\n"
+
+    if allowed:
+        assert "- Use unreleased code" in release.release_notes(changelog, version)
+    else:
+        with pytest.raises(ValueError, match="one section"):
+            release.release_notes(changelog, version)
+
+
+def test_first_line_keeps_its_indentation() -> None:
+    notes = release.release_notes("## 2.3.0\n\n  - a\n  - b\n", "2.3.0")
+
+    assert notes == "  - a\n  - b\n"
 
 
 def _steps() -> dict[str, dict]:
@@ -231,11 +269,3 @@ def test_preview_does_not_publish() -> None:
 
     assert step["if"] == "${{ !inputs.preview }}"
     assert '--target "$GITHUB_SHA"' in step["run"]
-
-
-@pytest.mark.parametrize("fence", ["```", "~~~~"])
-def test_headings_in_code_are_not_versions(fence: str) -> None:
-    notes = f"- New\n\n{fence}md\n## Unreleased\n## 2.2.0\n{fence}\n\n- Last\n"
-    changelog = f"# Changelog\n\n## 2.3.0\n\n{notes}\n## 2.2.0\n\n- Old\n"
-
-    assert release.release_notes(changelog, "2.3.0") == notes

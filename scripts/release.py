@@ -10,7 +10,6 @@ Usage: python -m scripts.release NOTES_FILE
 import os
 import re
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 
 from scripts.check import ROOT, check_versions, read_version
@@ -19,77 +18,79 @@ BETA_NOTE = (
     "This is a beta, to try the changes on real devices. "
     "Back up Home Assistant before you install it."
 )
-RULE = r"[-=_*]{3,}\s*$"  # A line under a heading, or between sections
-# Lines that start something new, so they never join the line before
-STARTS_BLOCK = re.compile(rf"\s*([-*+]\s|#{{1,6}}\s|\d+[.)]\s|[>|<]|\[[^]]+\]:|{RULE})")
-# Lines that the next one never joins: headings, rules, tables, HTML and forced
-# line breaks
-ENDS_BLOCK = re.compile(rf"\s*(#{{1,6}}\s|[|<]|{RULE})|.*(\s\s|\\)$")
-FENCE = re.compile(r"\s*(`{3,}|~{3,})")
+ITEM = re.compile(r"\s*([-*+]|\d+[.)])\s")
+HEADING = re.compile(r"#{3,6}(\s|$)")
+# Markdown that joining lines could break: code blocks, quotes, tables, HTML,
+# link definitions, lines under headings, and forced line breaks
+UNSUPPORTED = re.compile(
+    r"\s*(```|~~~|[<>|]|\[[^]]+\]:|#{1,2}\s|\s#{3,6}\s|[-=_*]{3,}\s*$)|.*(\s\s|\\)$"
+)
+# As a heading of any level, or alone on a line
+UNRELEASED = re.compile(
+    r"^ *(#+[^\w\n]*unreleased\b|[^\w\n]*unreleased[^\w\n]*$)",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 
-def mark_code(text: str) -> Iterator[tuple[str, bool]]:
-    """Yield each line, and whether it belongs to a fenced code block."""
-    fence = ""
-    for line in text.splitlines():
-        if fence:
-            yield line, True
-            if line.strip() == fence:
-                fence = ""
-        elif opening := FENCE.match(line):
-            fence = opening.group(1)
-            yield line, True
-        else:
-            yield line, False
+def newest_section(changelog: str) -> tuple[str, str, str]:
+    """Return the newest version's heading and text, and the heading after it."""
+    parts = re.split(r"^## (.*)$", changelog, maxsplit=2, flags=re.MULTILINE)
+    _, heading, text, following, *_ = [*parts, "", "", ""]
+    return heading.strip(), text.strip("\n"), following.strip()
 
 
-def unwrap(text: str) -> str:
+def join_lines(text: str) -> str:
     """
     Put each paragraph and list item on one line.
 
-    GitHub shows every line break in a release's notes, unlike in a file. This
-    knows the Markdown that changelogs use, but not code blocks made by
-    indenting, nor tables without a leading "|".
+    GitHub shows every line break in a release's notes, unlike in a file. Only
+    headings, lists and plain text are allowed, so that this stays simple.
     """
     lines: list[str] = []
-    joinable = False
-    for line, is_code in mark_code(text):
-        if joinable and not is_code and line.strip() and not STARTS_BLOCK.match(line):
-            lines[-1] += f" {line.lstrip()}"
-        else:
+    for line in text.splitlines():
+        after_text = bool(lines and lines[-1]) and not HEADING.match(lines[-1])
+        if not line.strip():
+            lines.append("")
+        elif (
+            UNSUPPORTED.match(line)
+            or "<!--" in re.sub(r"`[^`]*`", "", line)
+            or (line[0].isspace() and not ITEM.match(line) and not after_text)
+        ):
+            raise ValueError(
+                "Release notes can only have headings (###), lists and plain "
+                f"text. Change this line in CHANGELOG.md: {line}"
+            )
+        elif HEADING.match(line) or ITEM.match(line) or not after_text:
             lines.append(line)
-        joinable = (
-            not is_code and bool(line.strip()) and not ENDS_BLOCK.match(lines[-1])
-        )
+        else:
+            lines[-1] += f" {line.strip()}"
     return "\n".join(lines)
-
-
-def sections(changelog: str) -> list[tuple[str, str]]:
-    """Return the heading and text of each version, in order."""
-    found: list[tuple[str, list[str]]] = []
-    for line, is_code in mark_code(changelog):
-        if line.startswith("## ") and not is_code:
-            found.append((line.removeprefix("## ").strip(), []))
-        elif found:
-            found[-1][1].append(line)
-    return [(heading, "\n".join(lines).strip()) for heading, lines in found]
 
 
 def release_notes(changelog: str, version: str) -> str:
     """Return the notes for the version, which must be the changelog's newest."""
-    if any("<!--" in line for line, is_code in mark_code(changelog) if not is_code):
-        raise ValueError("CHANGELOG.md has a comment, which could hide changes")
-    versions = sections(changelog)
-    if any(heading.lower().startswith("unreleased") for heading, _ in versions):
+    if UNRELEASED.search(changelog):
         raise ValueError("CHANGELOG.md still has changes under Unreleased")
-    newest, text = versions[0] if versions else ("missing", "")
+    newest, text, following = newest_section(changelog)
     if newest != version:
         raise ValueError(
-            f"The newest heading in CHANGELOG.md is {newest}, not {version}"
+            f"The newest heading in CHANGELOG.md is {newest or 'missing'}, "
+            f"not {version}"
         )
-    if all(line.startswith("#") for line in text.splitlines() if line.strip()):
+    number = re.escape(version.split("b", maxsplit=1)[0].rstrip("-"))
+    if following and not re.match(rf"(?!v?{number}(?![\d.]))v?\d", following):
+        raise ValueError(
+            f"The heading after {version} in CHANGELOG.md is {following}. It should "
+            "be the version before, as the notes stop there. Use ### inside a "
+            "version, and one section for a version and its betas"
+        )
+    notes = join_lines(text).strip("\n")
+    if not any(
+        re.search(r"\w", ITEM.sub("", line, count=1))
+        for line in notes.splitlines()
+        if not HEADING.match(line)
+    ):
         raise ValueError(f"CHANGELOG.md says nothing about {version}")
-    notes = unwrap(text)
     if is_beta(version):
         notes = f"{BETA_NOTE}\n\n{notes}"
     return f"{notes}\n"

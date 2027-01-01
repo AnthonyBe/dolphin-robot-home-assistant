@@ -31,7 +31,7 @@ Run `scripts/lint`, then `uv run python scripts/check.py`, before opening a pull
 1. **Branch** from `main`: `fix/...`, `feat/...`, `docs/...`, `ci/...`.
 2. **Change one thing.** Unrelated fixes get their own pull request.
 3. **Test it.** A fix needs a test that fails without it.
-4. **Update `CHANGELOG.md`** under `## Unreleased`, or under the current beta's heading while a beta is out, written for users.
+4. **Update `CHANGELOG.md`** under `## Unreleased`, or under the current beta's heading while a beta is out, written for users. Use only `###` headings, lists and plain text, as it becomes the release notes.
 5. **Run the checks** and paste their real output into the pull request.
 6. **Complete every section** of the pull request template. The title is `type: summary`, for example `fix: keep the login after an outage`.
 7. **Get two reviews.** First, a new sub-agent that did not write the change (or another person). Then comment `@coderabbitai review`, and again after each round of fixes. Fix or answer every finding.
