@@ -1,11 +1,13 @@
 import logging
 from collections.abc import Callable
+from typing import Any
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ICON, ATTR_NAME, ATTR_STATE, CONF_NAME, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .common.base_entity import MyDolphinPlusBaseEntity, async_setup_entities
 from .common.consts import (
@@ -27,10 +29,12 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities
-):
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
     @callback
-    def _async_device_new(entry_id: str):
+    def _async_device_new(entry_id: str) -> None:
         if entry.entry_id != entry_id:
             return
 
@@ -54,21 +58,21 @@ class MyDolphinPlusSensorEntity(MyDolphinPlusBaseEntity, SensorEntity):
         self,
         entity_description: MyDolphinPlusSensorEntityDescription,
         coordinator: MyDolphinPlusCoordinator,
-    ):
+    ) -> None:
         super().__init__(entity_description, coordinator)
 
         self._attr_device_class = entity_description.device_class
 
-        self._notify_handlers: dict[str, Callable] = {
+        self._notify_handlers: dict[str, Callable[[], None]] = {
             DATA_KEY_ROBOT_ERROR: self._notify_error,
             DATA_KEY_PWS_ERROR: self._notify_error,
         }
 
-    def update_component(self, data):
+    def update_component(self, data: dict[str, Any] | None) -> None:
         """Fetch new state parameters for the sensor."""
         if data is not None:
             state = data.get(ATTR_STATE)
-            attributes = data.get(ATTR_ATTRIBUTES)
+            attributes = data.get(ATTR_ATTRIBUTES) or {}
             icon = data.get(ATTR_ICON)
 
             self._attr_native_value = state
@@ -77,7 +81,8 @@ class MyDolphinPlusSensorEntity(MyDolphinPlusBaseEntity, SensorEntity):
             if icon is not None:
                 self._attr_icon = icon
 
-            handler = self._notify_handlers.get(self.entity_description.name)
+            name = self.entity_description.name
+            handler = self._notify_handlers.get(name) if isinstance(name, str) else None
 
             if handler is not None:
                 handler()
@@ -85,7 +90,7 @@ class MyDolphinPlusSensorEntity(MyDolphinPlusBaseEntity, SensorEntity):
         else:
             self._attr_native_value = None
 
-    def _notify_error(self):
+    def _notify_error(self) -> None:
         state = self._attr_native_value
 
         if state not in ERROR_CLEAN_CODES:

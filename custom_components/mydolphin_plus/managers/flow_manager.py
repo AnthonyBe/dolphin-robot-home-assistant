@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import Any, cast
 
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_USERNAME
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowHandler
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from ..common.consts import (
@@ -36,17 +42,17 @@ class IntegrationFlowManager:
     _hass: HomeAssistant
     _entry: ConfigEntry | None
 
-    _flow_handler: FlowHandler
+    _flow_handler: ConfigFlow | OptionsFlow
     _flow_id: str
     _integration_info: IntegrationInfo
 
     def __init__(
         self,
         hass: HomeAssistant,
-        flow_handler: FlowHandler,
+        flow_handler: ConfigFlow | OptionsFlow,
         entry: ConfigEntry | None = None,
         source: str | None = None,
-    ):
+    ) -> None:
         self._hass = hass
         self._flow_handler = flow_handler
         self._entry = entry
@@ -58,10 +64,19 @@ class IntegrationFlowManager:
         self._is_new_entry = entry is None and not self._is_reauth
         self._integration_info = IntegrationInfo()
 
-    async def async_step(self, user_input: dict | None = None):
+    @property
+    def _config_flow(self) -> ConfigFlow:
+        """The flow when setting up or logging in again, which only a config flow does."""
+        return cast("ConfigFlow", self._flow_handler)
+
+    async def async_step(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         return await self.async_step_user(user_input)
 
-    async def async_step_user(self, user_input: dict | None = None):
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         _LOGGER.info(f"Config flow user step, has_input={user_input is not None}")
 
         if user_input is None:
@@ -84,7 +99,7 @@ class IntegrationFlowManager:
         # Each account has one robot, so an account that is already set up
         # stops here, before a login code goes out
         if self._is_new_entry:
-            self._flow_handler._async_abort_entries_match({CONF_USERNAME: email})
+            self._config_flow._async_abort_entries_match({CONF_USERNAME: email})
 
         session = async_get_clientsession(self._hass)
         await self._integration_info.initialize(self._hass)
@@ -110,7 +125,9 @@ class IntegrationFlowManager:
 
         return self._show_otp_form()
 
-    async def async_step_otp(self, user_input: dict | None = None):
+    async def async_step_otp(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         state = getattr(self._flow_handler, _FLOW_STATE_ATTR, None)
         if state is None:
             return await self.async_step_user(None)
@@ -165,8 +182,8 @@ class IntegrationFlowManager:
         # set up under another account, or under an email with different case
         serial_number = profile.get("Sernum")
         if self._is_new_entry and serial_number:
-            await self._flow_handler.async_set_unique_id(serial_number)
-            self._flow_handler._abort_if_unique_id_configured()
+            await self._config_flow.async_set_unique_id(serial_number)
+            self._config_flow._abort_if_unique_id_configured()
 
         expires_at = time.time() + int(auth.get("ExpiresIn", 3600))
         initial_tokens = {
@@ -183,8 +200,8 @@ class IntegrationFlowManager:
             pass
 
         if self._is_reauth:
-            return self._flow_handler.async_update_reload_and_abort(
-                self._flow_handler._get_reauth_entry(),
+            return self._config_flow.async_update_reload_and_abort(
+                self._config_flow._get_reauth_entry(),
                 data_updates={
                     CONF_USERNAME: state["email"],
                     INITIAL_TOKENS_KEY: initial_tokens,
@@ -211,14 +228,20 @@ class IntegrationFlowManager:
             },
         )
 
-    def _show_user_form(self, user_input: dict | None = None, errors=None):
+    def _show_user_form(
+        self,
+        user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
+    ) -> ConfigFlowResult:
         return self._flow_handler.async_show_form(
             step_id=self._flow_id,
             data_schema=ConfigData.default_schema(user_input),
             errors=errors,
         )
 
-    def _restart_with_error(self, state: dict, error: str):
+    def _restart_with_error(
+        self, state: dict[str, Any], error: str
+    ) -> ConfigFlowResult:
         try:
             delattr(self._flow_handler, _FLOW_STATE_ATTR)
         except AttributeError:
@@ -229,7 +252,7 @@ class IntegrationFlowManager:
             errors={"base": error},
         )
 
-    def _show_otp_form(self, errors=None):
+    def _show_otp_form(self, errors: dict[str, str] | None = None) -> ConfigFlowResult:
         return self._flow_handler.async_show_form(
             step_id="otp",
             data_schema=ConfigData.otp_schema(),

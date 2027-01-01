@@ -65,7 +65,7 @@ from .robot_family import RobotFamily
 
 @dataclass(frozen=True, kw_only=True)
 class MyDolphinPlusEntityDescription(EntityDescription):
-    platform: Platform | None = None
+    platform: Platform
     supported_robot: RobotFamily = RobotFamily.ALL
     power_supply: bool = False
     # Stays available while the power supply is offline
@@ -78,7 +78,7 @@ class MyDolphinPlusVacuumEntityDescription(
 ):
     """A class that describes vacuum entities."""
 
-    platform: Platform | None = Platform.VACUUM
+    platform: Platform = Platform.VACUUM
     features: VacuumEntityFeature = VacuumEntityFeature(0)
 
 
@@ -88,7 +88,7 @@ class MyDolphinPlusRemoteEntityDescription(
 ):
     """A class that describes vacuum entities."""
 
-    platform: Platform | None = Platform.REMOTE
+    platform: Platform = Platform.REMOTE
     features: RemoteEntityFeature = RemoteEntityFeature(0)
     activity_list: list[str] = field(default_factory=list)
 
@@ -97,7 +97,7 @@ class MyDolphinPlusRemoteEntityDescription(
 class MyDolphinPlusBinarySensorEntityDescription(
     BinarySensorEntityDescription, MyDolphinPlusEntityDescription
 ):
-    platform: Platform | None = Platform.BINARY_SENSOR
+    platform: Platform = Platform.BINARY_SENSOR
     on_value: str | bool | None = None
     attributes: list[str] | None = None
 
@@ -106,35 +106,38 @@ class MyDolphinPlusBinarySensorEntityDescription(
 class MyDolphinPlusSensorEntityDescription(
     SensorEntityDescription, MyDolphinPlusEntityDescription
 ):
-    platform: Platform | None = Platform.SENSOR
+    platform: Platform = Platform.SENSOR
 
 
 @dataclass(frozen=True, kw_only=True)
 class MyDolphinPlusSelectEntityDescription(
     SelectEntityDescription, MyDolphinPlusEntityDescription
 ):
-    platform: Platform | None = Platform.SELECT
+    platform: Platform = Platform.SELECT
+    options: list[str]
 
 
 @dataclass(frozen=True, kw_only=True)
 class MyDolphinPlusNumberEntityDescription(
     NumberEntityDescription, MyDolphinPlusEntityDescription
 ):
-    platform: Platform | None = Platform.NUMBER
+    platform: Platform = Platform.NUMBER
+    native_min_value: float
+    native_max_value: float
 
 
 @dataclass(frozen=True, kw_only=True)
 class MyDolphinPlusLightEntityDescription(
     LightEntityDescription, MyDolphinPlusEntityDescription
 ):
-    platform: Platform | None = Platform.LIGHT
+    platform: Platform = Platform.LIGHT
 
 
 @dataclass(frozen=True, kw_only=True)
 class MyDolphinPlusButtonEntityDescription(
     ButtonEntityDescription, MyDolphinPlusEntityDescription
 ):
-    platform: Platform | None = Platform.BUTTON
+    platform: Platform = Platform.BUTTON
 
 
 ENTITY_DESCRIPTIONS: list[MyDolphinPlusEntityDescription] = [

@@ -6,6 +6,8 @@ https://home-assistant.io/components/mydolphin_plus/
 
 import logging
 import sys
+from collections.abc import Mapping
+from typing import Any
 
 from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
@@ -21,6 +23,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import slugify
 
 from .common.clean_modes import LEGACY_CYCLE_TIME_KEYS
@@ -55,7 +58,7 @@ SUGGESTED_TIME_UNITS = {
 }
 
 
-async def async_setup(_hass, _config):
+async def async_setup(_hass: HomeAssistant, _config: ConfigType) -> bool:
     return True
 
 
@@ -122,7 +125,7 @@ async def async_setup_entry(
 
     except Exception as ex:
         exc_type, exc_obj, tb = sys.exc_info()
-        line_number = tb.tb_lineno
+        line_number = tb.tb_lineno if tb else None
 
         _LOGGER.error(
             f"Failed to load {DEFAULT_NAME}, error: {ex}, line: {line_number}"
@@ -157,7 +160,7 @@ def _claim_robot(
         hass.config_entries.async_update_entry(entry, unique_id=serial_number)
 
 
-def _remove_battery_entity(hass: HomeAssistant, entry: ConfigEntry):
+def _remove_battery_entity(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove the old battery sensor, which always showed 100%."""
     entity_registry = er.async_get(hass)
 
@@ -168,7 +171,7 @@ def _remove_battery_entity(hass: HomeAssistant, entry: ConfigEntry):
             entity_registry.async_remove(entity.entity_id)
 
 
-def _remove_old_cycle_time_entities(hass: HomeAssistant, entry: ConfigEntry):
+def _remove_old_cycle_time_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """
     Remove the Cycle Time sensor and the cycle time numbers for each mode.
 
@@ -192,7 +195,7 @@ def _remove_old_cycle_time_entities(hass: HomeAssistant, entry: ConfigEntry):
             entity_registry.async_remove(entity.entity_id)
 
 
-def _set_suggested_time_units(hass: HomeAssistant, entry: ConfigEntry):
+def _set_suggested_time_units(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """
     Show Cycle Time Left in hours.
 
@@ -203,8 +206,8 @@ def _set_suggested_time_units(hass: HomeAssistant, entry: ConfigEntry):
     entity_registry = er.async_get(hass)
 
     for entity in er.async_entries_for_config_entry(entity_registry, entry.entry_id):
-        unit = SUGGESTED_TIME_UNITS.get(entity.translation_key)
-        sensor_options = entity.options.get(SENSOR_DOMAIN, {})
+        unit = SUGGESTED_TIME_UNITS.get(entity.translation_key or "")
+        sensor_options: Mapping[str, Any] = entity.options.get(SENSOR_DOMAIN, {})
 
         if (
             entity.domain == SENSOR_DOMAIN
@@ -220,7 +223,9 @@ def _set_suggested_time_units(hass: HomeAssistant, entry: ConfigEntry):
             )
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: MyDolphinPlusConfigEntry):
+async def async_unload_entry(
+    hass: HomeAssistant, entry: MyDolphinPlusConfigEntry
+) -> bool:
     """Unload a config entry."""
     _LOGGER.info(f"Unloading {DOMAIN} integration, Entry ID: {entry.entry_id}")
 
@@ -242,7 +247,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: MyDolphinPlusConfigEntr
     return unload_ok
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry):
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove a config entry."""
     _LOGGER.info(f"Removing {DOMAIN} integration, Entry ID: {entry.entry_id}")
 

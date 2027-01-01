@@ -7,6 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import SERVICE_TURN_OFF, SERVICE_TURN_ON, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .common.base_entity import MyDolphinPlusBaseEntity, async_setup_entities
 from .common.consts import ATTR_ATTRIBUTES, ATTR_IS_ON, SIGNAL_DEVICE_NEW
@@ -17,10 +18,12 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities
-):
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
     @callback
-    def _async_device_new(entry_id: str):
+    def _async_device_new(entry_id: str) -> None:
         if entry.entry_id != entry_id:
             return
 
@@ -44,7 +47,7 @@ class MyDolphinPlusLightEntity(MyDolphinPlusBaseEntity, LightEntity, ABC):
         self,
         entity_description: MyDolphinPlusLightEntityDescription,
         coordinator: MyDolphinPlusCoordinator,
-    ):
+    ) -> None:
         super().__init__(entity_description, coordinator)
 
         self._attr_supported_color_modes = {ColorMode.ONOFF}
@@ -56,11 +59,11 @@ class MyDolphinPlusLightEntity(MyDolphinPlusBaseEntity, LightEntity, ABC):
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.async_execute_device_action(SERVICE_TURN_OFF)
 
-    def update_component(self, data):
+    def update_component(self, data: dict[str, Any] | None) -> None:
         """Fetch new state parameters for the sensor."""
         if data is not None:
             is_on = data.get(ATTR_IS_ON)
-            attributes = data.get(ATTR_ATTRIBUTES)
+            attributes = data.get(ATTR_ATTRIBUTES) or {}
 
             self._attr_is_on = is_on
             self._attr_extra_state_attributes = attributes

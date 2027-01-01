@@ -6,9 +6,9 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
-import voluptuous as vol
+import probatio as vol
 from homeassistant import config_entries
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry, ConfigFlowResult
 from homeassistant.core import callback
 
 from .common.consts import DOMAIN
@@ -23,21 +23,25 @@ class DomainFlowHandler(config_entries.ConfigFlow):
 
     VERSION = 1
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
 
     @staticmethod
     @callback
-    def async_get_options_flow(_config_entry: ConfigEntry):
+    def async_get_options_flow(_config_entry: ConfigEntry) -> DomainOptionsFlowHandler:
         """Get the options flow for this handler."""
         return DomainOptionsFlowHandler()
 
-    async def async_step_user(self, user_input=None):
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Handle a flow start (email step)."""
         flow_manager = IntegrationFlowManager(self.hass, self)
         return await flow_manager.async_step_user(user_input)
 
-    async def async_step_otp(self, user_input=None):
+    async def async_step_otp(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Handle the OTP confirmation step."""
         flow_manager = IntegrationFlowManager(
             self.hass,
@@ -46,11 +50,15 @@ class DomainFlowHandler(config_entries.ConfigFlow):
         )
         return await flow_manager.async_step_otp(user_input)
 
-    async def async_step_reauth(self, entry_data: Mapping[str, Any]):
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
         """Start reauthentication flow linked to current config entry."""
         return await self.async_step_reauth_confirm()
 
-    async def async_step_reauth_confirm(self, user_input=None):
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Confirm reauthentication and continue with OTP login flow."""
         if user_input is None:
             return self.async_show_form(
@@ -71,15 +79,19 @@ class DomainFlowHandler(config_entries.ConfigFlow):
 class DomainOptionsFlowHandler(config_entries.OptionsFlow):
     """Handle domain options."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize domain options flow."""
         super().__init__()
 
-    async def async_step_init(self, user_input=None):
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Manage the domain options (re-trigger OTP login)."""
         flow_manager = IntegrationFlowManager(self.hass, self, self.config_entry)
         return await flow_manager.async_step_user(user_input)
 
-    async def async_step_otp(self, user_input=None):
+    async def async_step_otp(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         flow_manager = IntegrationFlowManager(self.hass, self, self.config_entry)
         return await flow_manager.async_step_otp(user_input)

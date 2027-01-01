@@ -7,6 +7,7 @@ from homeassistant.const import ATTR_STATE, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
@@ -26,9 +27,9 @@ def async_setup_entities(
     _hass: HomeAssistant,
     entry: MyDolphinPlusConfigEntry,
     platform: Platform,
-    entity_type: type,
-    async_add_entities,
-):
+    entity_type: type[MyDolphinPlusBaseEntity],
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
     try:
         coordinator = entry.runtime_data
 
@@ -48,19 +49,19 @@ def async_setup_entities(
 
     except Exception as ex:
         exc_type, exc_obj, tb = sys.exc_info()
-        line_number = tb.tb_lineno
+        line_number = tb.tb_lineno if tb else None
 
         _LOGGER.error(
             f"Failed to initialize {platform}, Error: {ex}, Line: {line_number}"
         )
 
 
-class MyDolphinPlusBaseEntity(CoordinatorEntity):
+class MyDolphinPlusBaseEntity(CoordinatorEntity[MyDolphinPlusCoordinator]):
     def __init__(
         self,
         entity_description: MyDolphinPlusEntityDescription,
         coordinator: MyDolphinPlusCoordinator,
-    ):
+    ) -> None:
         super().__init__(coordinator)
 
         device_fields = coordinator.get_device_fields()
@@ -103,7 +104,7 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
         if removed is not None:
             self.entity_id = removed.entity_id
 
-        self._data = {}
+        self._data: dict[str, Any] = {}
         self._last_available: bool | None = None
 
     @property
@@ -121,7 +122,7 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
         return robot_name
 
     @property
-    def data(self) -> dict | None:
+    def data(self) -> dict[str, Any] | None:
         return self._data
 
     @property
@@ -135,7 +136,7 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
             or self._local_coordinator.is_power_supply_online
         )
 
-    async def async_execute_device_action(self, key: str, *kwargs: Any):
+    async def async_execute_device_action(self, key: str, *kwargs: Any) -> None:
         # AWS would hold the command until the robot comes back, so fail now
         if not self._local_coordinator.is_power_supply_online:
             raise HomeAssistantError(
@@ -151,10 +152,10 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
 
         await self.coordinator.async_request_refresh()
 
-    def update_component(self, data):
+    def update_component(self, data: dict[str, Any] | None) -> None:
         pass
 
-    def get_translation(self, key) -> str | None:
+    def get_translation(self, key: str) -> str | None:
         data = self.config_manager.get_translation(
             self._local_entity_description.platform, self.entity_description.key, key
         )
@@ -199,7 +200,7 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity):
 
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
-            line_number = tb.tb_lineno
+            line_number = tb.tb_lineno if tb else None
 
             _LOGGER.error(
                 f"Failed to update {self.entity_id}, Error: {ex}, Line: {line_number}"
