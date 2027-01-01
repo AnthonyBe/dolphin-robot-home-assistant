@@ -10,6 +10,7 @@ import json
 import re
 import subprocess
 import sys
+import sysconfig
 import tomllib
 from pathlib import Path
 
@@ -26,6 +27,15 @@ CHECKS = {
         "--cov=custom_components.mydolphin_plus",
         "--cov-report=term-missing",
         f"--cov-fail-under={MIN_COVERAGE}",
+    ],
+    # Offline, so that a token in the environment doesn't change the result
+    "Workflow security": [
+        "zizmor",
+        "--offline",
+        "--strict-collection",
+        "--no-progress",
+        "--color=never",
+        ".github",
     ],
 }
 
@@ -50,8 +60,16 @@ def check_versions() -> tuple[bool, str]:
 def run(command: list[str]) -> tuple[bool, str]:
     """Run a check, echo its output and return its result and last line."""
     print(f"\n$ {' '.join(command)}", flush=True)
+    if command[0] == "zizmor":
+        # A program, not a module that Python can run
+        path = Path(sysconfig.get_path("scripts"), "zizmor")
+        if not path.exists():
+            return False, "not installed: run `uv sync`"
+        program = [str(path)]
+    else:
+        program = [sys.executable, "-m", command[0]]
     result = subprocess.run(
-        [sys.executable, "-m", *command],
+        [*program, *command[1:]],
         cwd=ROOT,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
