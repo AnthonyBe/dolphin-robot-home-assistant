@@ -12,7 +12,7 @@ class TopicData:
     serial: str
     dynamic: str
 
-    def __init__(self, motor_unit_serial: str):
+    def __init__(self, motor_unit_serial: str | None) -> None:
         self.motor_unit_serial = motor_unit_serial
 
         self._shadow_topic = TOPIC_SHADOW.format(motor_unit_serial)

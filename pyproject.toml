@@ -29,11 +29,7 @@ strict = true
 files = ["custom_components/mydolphin_plus"]
 explicit_package_bases = true
 
-# Inherited code that isn't strictly typed yet. Remove a module once it passes, and never add one.
-# Name each module, as a wildcard would let new files through
+# These packages have no type information
 [[tool.mypy.overrides]]
-module = [
-    "custom_components.mydolphin_plus.managers.aws_client",
-    "custom_components.mydolphin_plus.managers.coordinator",
-]
-ignore_errors = true
+module = ["aiofiles", "awscrt", "awsiot"]
+ignore_missing_imports = true

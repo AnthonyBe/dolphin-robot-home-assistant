@@ -7,6 +7,7 @@ import os
 import sys
 import time
 from collections.abc import Callable
+from concurrent.futures import Future
 from datetime import datetime
 from typing import Any
 
@@ -105,7 +106,7 @@ class AWSClient:
         hass: HomeAssistant | None,
         config_manager: ConfigManager,
         on_data_update_callback: Callable[[], None],
-    ):
+    ) -> None:
         try:
             awsiot_id = (
                 DOMAIN if config_manager.entry_id is None else config_manager.entry_id
@@ -117,15 +118,15 @@ class AWSClient:
             self._awsiot_id = awsiot_id
             self._robot_family = None
 
-            self._api_data = {}
-            self._data = {}
+            self._api_data: dict[str, Any] = {}
+            self._data: dict[str, Any] = {}
 
             self._topic_data = None
             self._awsiot_client = None
             self._messages_published: dict[int, dict[str, str]] = {}
 
             # Clean mode of the last start from Home Assistant, and when it was
-            self._started_mode: CleanModes | None = None
+            self._started_mode: str | None = None
             self._started_at: float | None = None
 
             self._cancel_manual_mode_timer: CALLBACK_TYPE | None = None
@@ -134,10 +135,12 @@ class AWSClient:
 
             self._is_closed = False
 
-            self._local_async_dispatcher_send = None
+            self._local_async_dispatcher_send: Callable[..., None] | None = None
             self._on_data_update_callback = on_data_update_callback
 
-            self._connection_callbacks = {
+            self._connection_callbacks: dict[
+                ConnectionCallbacks, Callable[..., None]
+            ] = {
                 ConnectionCallbacks.SUCCESS: self._on_connection_success,
                 ConnectionCallbacks.FAILURE: self._on_connection_failure,
                 ConnectionCallbacks.CLOSED: self._on_connection_closed,
@@ -145,9 +148,9 @@ class AWSClient:
                 ConnectionCallbacks.RESUMED: self._on_connection_resumed,
             }
 
-            self._dynamic_message_handlers = {
-                DYNAMIC_TYPE_PWS_REQUEST: self._on_pws_request_message
-            }
+            self._dynamic_message_handlers: dict[
+                str | None, Callable[[dict[str, Any]], None]
+            ] = {DYNAMIC_TYPE_PWS_REQUEST: self._on_pws_request_message}
 
             self._on_publish_completed_callback = lambda f: self._on_publish_completed(
                 f
@@ -155,7 +158,7 @@ class AWSClient:
 
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
-            line_number = tb.tb_lineno
+            line_number = tb.tb_lineno if tb else None
 
             _LOGGER.error(
                 f"Failed to load MyDolphin Plus WS, error: {ex}, line: {line_number}"
@@ -168,15 +171,22 @@ class AWSClient:
         return status
 
     @property
-    def _is_home_assistant(self):
-        return self._hass is not None
+    def _topics(self) -> TopicData:
+        """The topics, which are known once it starts to connect."""
+        if self._topic_data is None:
+            raise RuntimeError("The AWS client has not been initialized")
+
+        return self._topic_data
 
     @property
-    def _has_running_loop(self):
-        return self._hass.loop is not None and not self._hass.loop.is_closed()
+    def _connection(self) -> mqtt.Connection:
+        if self._awsiot_client is None:
+            raise RuntimeError("The AWS connection is closed")
+
+        return self._awsiot_client
 
     @property
-    def data(self) -> dict:
+    def data(self) -> dict[str, Any]:
         return self._data
 
     def _redact(self, value: Any) -> str:
@@ -196,10 +206,10 @@ class AWSClient:
 
         await self.terminate()
 
-    async def terminate(self):
+    async def terminate(self) -> None:
         try:
 
-            def _on_terminate_future_completed(future):
+            def _on_terminate_future_completed(future: Future[dict[str, Any]]) -> None:
                 future.result()
 
                 self._awsiot_client = None
@@ -210,7 +220,7 @@ class AWSClient:
 
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
-            line_number = tb.tb_lineno
+            line_number = tb.tb_lineno if tb else None
 
             _LOGGER.warning(
                 "Failed to gracefully shutdown AWS IOT Client, setting it to None, "
@@ -221,7 +231,7 @@ class AWSClient:
 
         self._set_status(ConnectivityStatus.DISCONNECTED, "terminate requested")
 
-    async def initialize(self):
+    async def initialize(self) -> None:
         try:
             self._set_status(
                 ConnectivityStatus.CONNECTING, "Initializing MyDolphin AWS IOT WS"
@@ -237,7 +247,7 @@ class AWSClient:
 
             ca_content = await self._get_certificate()
 
-            if self._is_home_assistant:
+            if self._hass is not None:
                 client = await self._hass.async_add_executor_job(
                     self._get_client, aws_key, aws_secret, aws_token, ca_content
                 )
@@ -249,7 +259,7 @@ class AWSClient:
             if self._is_closed:
                 return
 
-            def _on_connect_future_completed(future):
+            def _on_connect_future_completed(future: Future[dict[str, Any]]) -> None:
                 future_results = future.result()
                 _LOGGER.info(f"_on_connect_future_completed: {future_results}")
 
@@ -260,13 +270,19 @@ class AWSClient:
 
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
-            line_number = tb.tb_lineno
+            line_number = tb.tb_lineno if tb else None
 
             message = f"Failed to initialize MyDolphin Plus WS, error: {ex}, line: {line_number}"
 
             self._set_status(ConnectivityStatus.FAILED, message)
 
-    def _get_client(self, aws_key, aws_secret, aws_token, ca_content):
+    def _get_client(
+        self,
+        aws_key: str | None,
+        aws_secret: str | None,
+        aws_token: str | None,
+        ca_content: bytes,
+    ) -> mqtt.Connection:
         credentials_provider = auth.AwsCredentialsProvider.new_static(
             aws_key, aws_secret, aws_token
         )
@@ -299,12 +315,12 @@ class AWSClient:
 
         return client
 
-    def _subscribe(self):
-        _LOGGER.debug(f"Subscribing topics: {self._redact(self._topic_data.subscribe)}")
+    def _subscribe(self) -> None:
+        _LOGGER.debug(f"Subscribing topics: {self._redact(self._topics.subscribe)}")
 
-        topics_to_subscribe = self._topic_data.subscribe.copy()
+        topics_to_subscribe = self._topics.subscribe.copy()
 
-        def _on_subscribe_future_completed(future):
+        def _on_subscribe_future_completed(future: Future[dict[str, Any]]) -> None:
             subscribe_result = future.result()
             _LOGGER.info(
                 f"Subscribed `{self._redact(subscribe_result)}` "
@@ -315,7 +331,7 @@ class AWSClient:
                 next_topic = topics_to_subscribe[0]
                 topics_to_subscribe.remove(next_topic)
 
-                next_subscribe_future, next_packet_id = self._awsiot_client.subscribe(
+                next_subscribe_future, next_packet_id = self._connection.subscribe(
                     topic=next_topic,
                     qos=mqtt.QoS.AT_MOST_ONCE,
                     callback=self._message_callback,
@@ -326,14 +342,14 @@ class AWSClient:
 
         topics_to_subscribe.remove(first_topic)
 
-        subscribe_future, packet_id = self._awsiot_client.subscribe(
+        subscribe_future, packet_id = self._connection.subscribe(
             topic=first_topic,
             qos=mqtt.QoS.AT_MOST_ONCE,
             callback=self._message_callback,
         )
         subscribe_future.add_done_callback(_on_subscribe_future_completed)
 
-    async def update_api_data(self, api_data: dict):
+    async def update_api_data(self, api_data: dict[str, Any]) -> None:
         self._api_data = api_data
 
         if api_data is None:
@@ -343,7 +359,7 @@ class AWSClient:
             robot_family_str = api_data.get(DATA_ROBOT_FAMILY)
             self._robot_family = RobotFamily.from_string(robot_family_str)
 
-    async def update(self):
+    async def update(self) -> None:
         try:
             if self._status == ConnectivityStatus.CONNECTED:
                 _LOGGER.debug("Connected. Refresh details")
@@ -352,15 +368,17 @@ class AWSClient:
 
                 self.data[WS_LAST_UPDATE] = int(now)
 
-                self._publish(self._topic_data.get)
+                self._publish(self._topics.get)
 
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
-            line_number = tb.tb_lineno
+            line_number = tb.tb_lineno if tb else None
 
             _LOGGER.error(f"Failed to update WS data, error: {ex}, line: {line_number}")
 
-    def _on_connection_success(self, connection, callback_data):
+    def _on_connection_success(
+        self, connection: mqtt.Connection, callback_data: Any
+    ) -> None:
         if isinstance(callback_data, mqtt.OnConnectionSuccessData):
             # Closed while connecting, when there was no connection to close yet
             if self._is_closed:
@@ -374,7 +392,9 @@ class AWSClient:
 
             self._set_status(ConnectivityStatus.CONNECTED)
 
-    def _on_connection_failure(self, connection, callback_data):
+    def _on_connection_failure(
+        self, connection: mqtt.Connection | None, callback_data: Any
+    ) -> None:
         if connection is not None and isinstance(
             callback_data, mqtt.OnConnectionFailureData
         ):
@@ -382,7 +402,9 @@ class AWSClient:
 
             self._set_status(ConnectivityStatus.FAILED, message)
 
-    def _on_connection_closed(self, connection, callback_data):
+    def _on_connection_closed(
+        self, connection: mqtt.Connection | None, callback_data: Any
+    ) -> None:
         if connection is not None and isinstance(
             callback_data, mqtt.OnConnectionClosedData
         ):
@@ -390,7 +412,9 @@ class AWSClient:
 
             self._set_status(ConnectivityStatus.DISCONNECTED, message)
 
-    def _on_connection_interrupted(self, connection, error, **_kwargs):
+    def _on_connection_interrupted(
+        self, connection: mqtt.Connection | None, error: Any, **_kwargs: Any
+    ) -> None:
         message = f"AWS IoT connection interrupted, Error: {error}"
 
         if connection is None:
@@ -400,8 +424,12 @@ class AWSClient:
             self._set_status(ConnectivityStatus.FAILED, message)
 
     def _on_connection_resumed(
-        self, connection, return_code, session_present, **_kwargs
-    ):
+        self,
+        connection: mqtt.Connection,
+        return_code: mqtt.ConnectReturnCode,
+        session_present: bool,
+        **_kwargs: Any,
+    ) -> None:
         _LOGGER.debug(
             f"AWS IoT connection resumed, Code: {return_code}, Session Present: {session_present}"
         )
@@ -416,7 +444,9 @@ class AWSClient:
 
         self._set_status(ConnectivityStatus.CONNECTED)
 
-    def _on_resubscribe_complete(self, resubscribe_future):
+    def _on_resubscribe_complete(
+        self, resubscribe_future: Future[dict[str, Any]]
+    ) -> None:
         resubscribe_results = resubscribe_future.result()
         _LOGGER.info(f"Resubscribe results: {self._redact(resubscribe_results)}")
 
@@ -426,30 +456,39 @@ class AWSClient:
                     f"Server rejected resubscribe to topic: {self._redact(topic)}"
                 )
 
-    def _message_callback(self, topic, payload, dup, qos, retain, **kwargs):
-        payload_data = None
+    def _message_callback(
+        self,
+        topic: str,
+        payload: bytes,
+        dup: bool,
+        qos: mqtt.QoS,
+        retain: bool,
+        **kwargs: Any,
+    ) -> None:
+        payload_data: dict[str, Any] | None = None
 
         try:
             message_payload = payload.decode(MQTT_MESSAGE_ENCODING)
             has_message = len(message_payload) <= 0
-            payload_data = {} if has_message else json.loads(message_payload)
+            data: dict[str, Any] = {} if has_message else json.loads(message_payload)
+            payload_data = data
 
             _LOGGER.debug(f"Message received, Topic: {self._redact(topic)}")
 
             if topic.endswith(TOPIC_CALLBACK_REJECTED):
                 _LOGGER.warning(
                     f"Rejected message for {self._redact(topic)}, "
-                    f"Message: {self._redact(payload_data)}"
+                    f"Message: {self._redact(data)}"
                 )
 
-            elif topic == self._topic_data.dynamic:
-                self._on_dynamic_content_received(payload_data)
+            elif topic == self._topics.dynamic:
+                self._on_dynamic_content_received(data)
 
             elif topic.endswith(TOPIC_CALLBACK_ACCEPTED):
-                _LOGGER.debug(f"Payload: {self._redact(payload_data)}")
+                _LOGGER.debug(f"Payload: {self._redact(data)}")
 
-                version = payload_data.get(DATA_ROOT_VERSION)
-                server_timestamp = payload_data.get(DATA_ROOT_TIMESTAMP)
+                version = data.get(DATA_ROOT_VERSION)
+                server_timestamp: int = data[DATA_ROOT_TIMESTAMP]
 
                 now = datetime.now().timestamp()
                 diff = int(now) - server_timestamp
@@ -458,7 +497,7 @@ class AWSClient:
                 self.data[WS_DATA_TIMESTAMP] = server_timestamp
                 self.data[WS_DATA_DIFF] = diff
 
-                state = payload_data.get(DATA_ROOT_STATE, {})
+                state = data.get(DATA_ROOT_STATE, {})
                 reported = state.get(DATA_STATE_REPORTED, {})
 
                 for category in reported.keys():
@@ -478,30 +517,30 @@ class AWSClient:
                 # Trigger callback for real-time updates
                 self._on_data_update_callback()
 
-                if topic == self._topic_data.get_accepted:
+                if topic == self._topics.get_accepted:
                     if self._robot_family == RobotFamily.M700:
                         self._read_temperature_and_in_water_details()
 
-                elif topic == self._topic_data.update_accepted:
+                elif topic == self._topics.update_accepted:
                     self._send_started_mode_cycle_time(reported)
 
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
-            line_number = tb.tb_lineno
+            line_number = tb.tb_lineno if tb else None
             # Nothing can be hidden in a message that couldn't be read
-            data = (
+            details = (
                 f"{len(payload)} unreadable bytes"
                 if payload_data is None
                 else self._redact(payload_data)
             )
-            message_details = f"Topic: {self._redact(topic)}, Data: {data}"
+            message_details = f"Topic: {self._redact(topic)}, Data: {details}"
             error_details = f"Error: {ex!s}, Line: {line_number}"
 
             _LOGGER.error(
                 f"Callback parsing failed, {message_details}, {error_details}"
             )
 
-    def _on_dynamic_content_received(self, message: dict):
+    def _on_dynamic_content_received(self, message: dict[str, Any]) -> None:
         _LOGGER.debug(f"Dynamic payload: {self._redact(message)}")
 
         message_type = message.get(DYNAMIC_TYPE)
@@ -519,7 +558,7 @@ class AWSClient:
         # Trigger callback for real-time updates
         self._on_data_update_callback()
 
-    def _on_pws_request_message(self, message: dict):
+    def _on_pws_request_message(self, message: dict[str, Any]) -> None:
         # Commands, including our own coming back on this topic, nest these in the
         # content
         details = {**message, **(message.get(DYNAMIC_CONTENT) or {})}
@@ -542,7 +581,7 @@ class AWSClient:
         self._stop_manual_mode_timer()
         self.data[DATA_SECTION_ACTIVITY] = direction
 
-        if direction is not None and not self._is_closed:
+        if direction is not None and not self._is_closed and self._hass is not None:
             self._cancel_manual_mode_timer = async_call_later(
                 self._hass, MANUAL_MODE_TIMEOUT_SECONDS, self._async_end_manual_mode
             )
@@ -568,18 +607,18 @@ class AWSClient:
         if pws_state is not None and pws_state not in RUNNING_STATES:
             self._set_manual_activity(None)
 
-    def _send_desired_command(self, payload: dict | None):
+    def _send_desired_command(self, payload: dict[str, Any]) -> None:
         data = {DATA_ROOT_STATE: {DATA_STATE_DESIRED: payload}}
 
-        self._publish(self._topic_data.update, data)
+        self._publish(self._topics.update, data)
 
-    def _send_dynamic_command(self, description: str, payload: dict | None):
+    def _send_dynamic_command(self, description: str, payload: dict[str, Any]) -> None:
         payload[DYNAMIC_TYPE] = DYNAMIC_TYPE_PWS_REQUEST
         payload[DYNAMIC_DESCRIPTION] = description
 
-        self._publish(self._topic_data.dynamic, payload)
+        self._publish(self._topics.dynamic, payload)
 
-    def _publish(self, topic: str, data: dict | None = None):
+    def _publish(self, topic: str, data: dict[str, Any] | None = None) -> None:
         if data is None:
             data = {}
 
@@ -609,14 +648,14 @@ class AWSClient:
                 f"to {self._redact(topic)}, Broker is not connected"
             )
 
-    def _pre_publish_message(self, message_id: int, topic: str, payload: str):
+    def _pre_publish_message(self, message_id: int, topic: str, payload: str) -> None:
         _LOGGER.debug(
             f"Published message to {self._redact(topic)}, Data: {self._redact(payload)}"
         )
 
         self._messages_published[message_id] = {"topic": topic, "payload": payload}
 
-    def _post_message_published(self, message_id: int):
+    def _post_message_published(self, message_id: int) -> None:
         published_data = self._messages_published.get(message_id, {})
 
         topic = published_data.get("topic")
@@ -629,16 +668,18 @@ class AWSClient:
 
         del self._messages_published[message_id]
 
-    def _on_publish_completed(self, publish_future):
+    def _on_publish_completed(
+        self, publish_future: Future[dict[str, Any] | None]
+    ) -> None:
         publish_results = publish_future.result()
         _LOGGER.debug(f"Publish results: {publish_results}")
 
         if publish_results is not None and "packet_id" in publish_results:
-            packet_id = publish_results.get("packet_id")
+            packet_id = publish_results["packet_id"]
 
             self._post_message_published(packet_id)
 
-    def set_cleaning_mode(self, clean_mode: CleanModes):
+    def set_cleaning_mode(self, clean_mode: str) -> None:
         data = {DATA_SCHEDULE_CLEANING_MODE: {CONF_MODE: str(clean_mode)}}
 
         _LOGGER.info(f"Set cleaning mode, Desired: {data}")
@@ -656,7 +697,7 @@ class AWSClient:
             <= CYCLE_TIME_AFTER_START_TIMEOUT_SECONDS
         )
 
-    def _send_started_mode_cycle_time(self, reported: dict):
+    def _send_started_mode_cycle_time(self, reported: dict[str, Any]) -> None:
         """
         Send the robot's own cycle time for the mode Home Assistant started.
 
@@ -681,7 +722,7 @@ class AWSClient:
         if isinstance(cycle_time, int) and cycle_time > 0:
             self.set_cycle_time(cycle_time)
 
-    def set_cycle_time(self, cycle_time: int):
+    def set_cycle_time(self, cycle_time: int) -> None:
         # A time set here wins over the mode's own time from a recent start
         self._started_mode = None
 
@@ -694,25 +735,25 @@ class AWSClient:
         _LOGGER.info(f"Set cycle time, Desired: {data}")
         self._send_desired_command(data)
 
-    def set_led_mode(self, mode: int):
+    def set_led_mode(self, mode: int) -> None:
         data = self._get_led_settings(DATA_LED_MODE, mode)
 
         _LOGGER.info(f"Set led mode, Desired: {data}")
         self._send_desired_command(data)
 
-    def set_led_intensity(self, intensity: int):
+    def set_led_intensity(self, intensity: float) -> None:
         data = self._get_led_settings(DATA_LED_INTENSITY, intensity)
 
         _LOGGER.info(f"Set led intensity, Desired: {data}")
         self._send_desired_command(data)
 
-    def set_led_enabled(self, is_enabled: bool):
+    def set_led_enabled(self, is_enabled: bool) -> None:
         data = self._get_led_settings(DATA_LED_ENABLE, is_enabled)
 
         _LOGGER.info(f"Set led enabled mode, Desired: {data}")
         self._send_desired_command(data)
 
-    def set_joystick_mode(self, direction: JoystickDirection):
+    def set_joystick_mode(self, direction: JoystickDirection) -> None:
         request_data = {
             DYNAMIC_CONTENT: {
                 DYNAMIC_CONTENT_SPEED: direction.get_speed(),
@@ -722,7 +763,7 @@ class AWSClient:
 
         self._send_dynamic_command(DYNAMIC_DESCRIPTION_JOYSTICK, request_data)
 
-    def exit_joystick_mode(self):
+    def exit_joystick_mode(self) -> None:
         request_data = {
             DYNAMIC_CONTENT: {
                 DYNAMIC_CONTENT_REMOTE_CONTROL_MODE: ATTR_REMOTE_CONTROL_MODE_EXIT
@@ -731,7 +772,7 @@ class AWSClient:
 
         self._send_dynamic_command(DYNAMIC_DESCRIPTION_JOYSTICK, request_data)
 
-    def _read_temperature_and_in_water_details(self):
+    def _read_temperature_and_in_water_details(self) -> None:
         motor_unit_serial = self._config_manager.motor_unit_serial
         serial_number = self._config_manager.serial_number
 
@@ -742,10 +783,10 @@ class AWSClient:
 
         self._send_dynamic_command(DYNAMIC_DESCRIPTION_TEMPERATURE, request_data)
 
-    def pickup(self):
+    def pickup(self) -> None:
         self.set_cleaning_mode(CleanModes.PICKUP)
 
-    def pause(self):
+    def pause(self) -> None:
         # A start that hasn't begun is over too, so it has no cycle time to send
         self._started_mode = None
 
@@ -758,7 +799,7 @@ class AWSClient:
         _LOGGER.info(f"Set power state, Desired: {request_data}")
         self._send_desired_command(request_data)
 
-    def reset_filter_indicator(self):
+    def reset_filter_indicator(self) -> None:
         request_data = {
             DATA_SECTION_FILTER_BAG_INDICATION: {
                 DATA_FILTER_BAG_INDICATION_RESET_FBI_COMMAND: True
@@ -769,7 +810,9 @@ class AWSClient:
         self._send_desired_command(request_data)
 
     @staticmethod
-    def _get_schedule_settings(enabled, mode, job_time):
+    def _get_schedule_settings(
+        enabled: bool, mode: str, job_time: str | None
+    ) -> dict[str, Any]:
         hours = DEFAULT_TIME_PART
         minutes = DEFAULT_TIME_PART
 
@@ -789,7 +832,7 @@ class AWSClient:
 
         return data
 
-    def _get_led_settings(self, key, value):
+    def _get_led_settings(self, key: str, value: float) -> dict[str, Any]:
         default_data = {
             DATA_LED_ENABLE: DEFAULT_ENABLE,
             DATA_LED_INTENSITY: DEFAULT_LED_INTENSITY,
@@ -803,11 +846,17 @@ class AWSClient:
 
         return data
 
-    def _set_status(self, status: ConnectivityStatus, message: str | None = None):
+    def _set_status(
+        self, status: ConnectivityStatus, message: str | None = None
+    ) -> None:
         log_level = ConnectivityStatus.get_log_level(status)
 
         if status != self._status:
-            ignored_transitions = IGNORED_TRANSITIONS.get(self._status, [])
+            ignored_transitions = (
+                []
+                if self._status is None
+                else IGNORED_TRANSITIONS.get(self._status, [])
+            )
             should_perform_action = status not in ignored_transitions
 
             log_message = f"Status update {self._status} --> {status}"
@@ -837,25 +886,25 @@ class AWSClient:
 
             _LOGGER.log(log_level, log_message)
 
-    def set_local_async_dispatcher_send(self, callback):
+    def set_local_async_dispatcher_send(self, callback: Callable[..., None]) -> None:
         self._local_async_dispatcher_send = callback
 
     def _async_dispatcher_send(self, signal: str, *args: Any) -> None:
-        if self._hass is None:
-            self._local_async_dispatcher_send(signal, *args)
-
-        else:
+        if self._hass is not None:
             dispatcher_send(self._hass, signal, *args)
 
+        elif self._local_async_dispatcher_send is not None:
+            self._local_async_dispatcher_send(signal, *args)
+
     @staticmethod
-    async def _get_certificate():
+    async def _get_certificate() -> bytes:
         script_dir = os.path.dirname(__file__)
         ca_file_path = os.path.join(script_dir, CA_FILE_NAME)
 
         _LOGGER.debug(f"Loading CA file from {ca_file_path}")
 
         ca_file = await aiofiles.open(ca_file_path, mode="rb")
-        ca_content = await ca_file.read()
+        ca_content: bytes = await ca_file.read()
         await ca_file.close()
 
         return ca_content

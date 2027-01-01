@@ -2,7 +2,7 @@ import logging
 import sys
 import time
 from asyncio import sleep
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -28,8 +28,9 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.debounce import Debouncer
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.entity import DeviceInfo, EntityDescription
+from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
@@ -138,6 +139,9 @@ from .rest_api import RestAPI
 
 _LOGGER = logging.getLogger(__name__)
 
+# Takes the entity description, then the values to send
+type DeviceAction = Callable[..., Awaitable[None]]
+
 type MyDolphinPlusConfigEntry = ConfigEntry[MyDolphinPlusCoordinator]
 
 
@@ -156,19 +160,21 @@ def async_delete_offline_issue(hass: HomeAssistant, entry_id: str) -> None:
     ir.async_delete_issue(hass, DOMAIN, offline_issue_id(entry_id))
 
 
-class MyDolphinPlusCoordinator(DataUpdateCoordinator):
+class MyDolphinPlusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """My custom coordinator."""
 
-    _api: RestAPI
-    _aws_client: AWSClient | None
+    config_entry: ConfigEntry
 
-    _data_mapping: dict[str, Callable[[EntityDescription], dict | None]] | None
+    _api: RestAPI
+    _aws_client: AWSClient
+
+    _data_mapping: dict[str, Callable[[EntityDescription], dict[str, Any]]]
     _system_details: SystemDetails
 
     _last_update_api: float
     _last_update_ws: float
 
-    def __init__(self, hass, config_manager: ConfigManager):
+    def __init__(self, hass: HomeAssistant, config_manager: ConfigManager) -> None:
         """Initialize my coordinator."""
         super().__init__(
             hass,
@@ -191,7 +197,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         self._config_manager = config_manager
 
-        self._data_mapping = None
+        self._data_mapping = {}
         self._system_details = SystemDetails()
 
         self._last_update_api = 0
@@ -213,7 +219,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         )
 
         # Safety net for maximum MQTT delay
-        self._last_mqtt_refresh = 0
+        self._last_mqtt_refresh: float = 0
         self._max_mqtt_delay = 5.0
 
         self._load_signal_handlers()
@@ -228,7 +234,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         return robot_name
 
     @property
-    def api_data(self) -> dict:
+    def api_data(self) -> dict[str, Any]:
         data = self._api.data
 
         return data
@@ -243,7 +249,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         return [*clean_modes, CleanModes.PICKUP]
 
     @property
-    def aws_data(self) -> dict:
+    def aws_data(self) -> dict[str, Any]:
         data = self._aws_client.data
 
         return data
@@ -267,7 +273,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return config_manager
 
-    async def on_home_assistant_start(self, _event_data: Event):
+    async def on_home_assistant_start(self, _event_data: Event) -> None:
         # The entry can be removed or disabled while Home Assistant starts
         if self._is_terminated:
             return
@@ -297,13 +303,15 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         await self._api.initialize()
 
-    def _load_signal_handlers(self):
+    def _load_signal_handlers(self) -> None:
         @callback
-        def on_api_status_changed(entry_id: str, status: ConnectivityStatus):
+        def on_api_status_changed(entry_id: str, status: ConnectivityStatus) -> None:
             self.hass.async_create_task(self._on_api_status_changed(entry_id, status))
 
         @callback
-        def on_aws_client_status_changed(entry_id: str, status: ConnectivityStatus):
+        def on_aws_client_status_changed(
+            entry_id: str, status: ConnectivityStatus
+        ) -> None:
             self.hass.async_create_task(
                 self._on_aws_client_status_changed(entry_id, status)
             )
@@ -320,7 +328,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             )
         )
 
-    def get_device_debug_data(self) -> dict:
+    def get_device_debug_data(self) -> dict[str, Any]:
         config_data = self._config_manager.get_debug_data()
 
         # The timer restarts when a retry ends, so this counts from the drop or
@@ -417,7 +425,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         deprecated (it stops working in 2027.8).
         """
         device_registry = dr.async_get(self.hass)
-        devices = {
+        devices: dict[tuple[str, str | None], dr.DeviceEntry] = {
             identifier: device
             for device in dr.async_entries_for_config_entry(
                 device_registry, self.config_manager.entry.entry_id
@@ -438,7 +446,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
     def _power_supply_id(self) -> str:
         return f"{self.config_manager.serial_number}_power_supply"
 
-    def _create_power_supply_device(self):
+    def _create_power_supply_device(self) -> None:
         """Create the power supply before the robot device that links to it."""
         device_registry = dr.async_get(self.hass)
 
@@ -465,7 +473,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             (device for device in devices if device.identifiers & identifiers), None
         )
 
-    def _update_device_registry(self):
+    def _update_device_registry(self) -> None:
         """Copy the product and versions onto the devices once they load."""
         device_registry = dr.async_get(self.hass)
 
@@ -478,7 +486,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             if device is None:
                 continue
 
-            changes = {
+            changes: dict[str, Any] = {
                 key: fields.get(key)
                 for key in (
                     "model",
@@ -494,7 +502,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             if changes:
                 device_registry.async_update_device(device.id, **changes)
 
-    async def _on_api_status_changed(self, entry_id: str, status: ConnectivityStatus):
+    async def _on_api_status_changed(
+        self, entry_id: str, status: ConnectivityStatus
+    ) -> None:
         if entry_id != self._config_manager.entry_id:
             return
 
@@ -521,13 +531,11 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
                 await self._start_reauth_if_needed()
             await self._handle_connection_failure()
 
-    async def _start_reauth_if_needed(self):
+    async def _start_reauth_if_needed(self) -> None:
         if self._reauth_in_progress:
             return
 
         entry = self.config_manager.entry
-        if entry is None:
-            return
 
         try:
             entry.async_start_reauth(self.hass)
@@ -538,7 +546,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
     async def _on_aws_client_status_changed(
         self, entry_id: str, status: ConnectivityStatus
-    ):
+    ) -> None:
         if entry_id != self._config_manager.entry_id:
             return
 
@@ -556,7 +564,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         if status in [ConnectivityStatus.FAILED, ConnectivityStatus.NOT_CONNECTED]:
             await self._handle_connection_failure()
 
-    def _on_mqtt_data_update(self):
+    def _on_mqtt_data_update(self) -> None:
         """Callback when MQTT data is updated - with max delay safety net."""
         if self.hass is None:
             return
@@ -578,13 +586,13 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
                 lambda: self.hass.async_create_task(self._mqtt_debouncer.async_call())
             )
 
-    async def _debounced_mqtt_refresh(self):
+    async def _debounced_mqtt_refresh(self) -> None:
         """Execute coordinator refresh - called by debouncer after cooldown."""
         self._last_mqtt_refresh = datetime.now().timestamp()
         await self.async_request_refresh()
         _LOGGER.debug("Executed debounced MQTT refresh")
 
-    async def _handle_connection_failure(self):
+    async def _handle_connection_failure(self) -> None:
         # One retry at a time; the watchdog starts another if this one fails
         if self._reconnect_pending:
             _LOGGER.debug("Reconnection already under way")
@@ -602,7 +610,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             if self._aws_down_since is not None:
                 self._aws_down_since = time.monotonic()
 
-    async def _reconnect(self):
+    async def _reconnect(self) -> None:
         await self._aws_client.terminate()
 
         # Calculate exponential backoff: 1min, 2min, 4min, 8min, 15min (max)
@@ -628,7 +636,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         await self._api.initialize()
 
-    async def _async_update_data(self):
+    async def _async_update_data(self) -> dict[str, Any]:
         """
         Fetch parameters from API endpoint.
 
@@ -692,7 +700,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             if offline_since is not None:
                 await self.config_manager.update_offline_since(None)
 
-            async_delete_offline_issue(self.hass, self.config_manager.entry_id)
+            async_delete_offline_issue(self.hass, self.config_manager.entry.entry_id)
             return
 
         now = dt_util.utcnow().timestamp()
@@ -709,7 +717,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         ir.async_create_issue(
             self.hass,
             DOMAIN,
-            offline_issue_id(self.config_manager.entry_id),
+            offline_issue_id(self.config_manager.entry.entry_id),
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key=ISSUE_ROBOT_OFFLINE,
@@ -719,7 +727,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             },
         )
 
-    def _reconnect_if_stuck(self):
+    def _reconnect_if_stuck(self) -> None:
         """
         Start a retry if the AWS connection has been down too long without one.
 
@@ -752,7 +760,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             "mydolphin_plus_aws_reconnect",
         )
 
-    def _build_data_mapping(self):
+    def _build_data_mapping(self) -> None:
         data_mapping = {
             slugify(DATA_KEY_STATUS): self._get_status_data,
             slugify(DATA_KEY_RSSI): self._get_rssi_data,
@@ -786,7 +794,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         _LOGGER.debug(f"Data retrieval mapping created, Mapping: {self._data_mapping}")
 
-    def get_data(self, entity_description: EntityDescription) -> dict | None:
+    def get_data(self, entity_description: EntityDescription) -> dict[str, Any] | None:
         result = None
 
         try:
@@ -802,7 +810,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
-            line_number = tb.tb_lineno
+            line_number = tb.tb_lineno if tb else None
 
             _LOGGER.error(
                 f"Failed to extract data for {entity_description}, Error: {ex}, Line: {line_number}"
@@ -812,14 +820,15 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
     def get_device_action(
         self, entity_description: EntityDescription, action_key: str
-    ) -> Callable:
-        device_data = self.get_data(entity_description)
-        actions = device_data.get(ATTR_ACTIONS)
-        async_action = actions.get(action_key)
+    ) -> DeviceAction:
+        device_data = self.get_data(entity_description) or {}
+        actions: dict[str, DeviceAction] = device_data[ATTR_ACTIONS]
 
-        return async_action
+        return actions[action_key]
 
-    def _get_status_data(self, _entity_description) -> dict | None:
+    def _get_status_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         state = self._system_details.calculated_state
 
         result = {
@@ -829,7 +838,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_rssi_data(self, _entity_description) -> dict | None:
+    def _get_rssi_data(self, _entity_description: EntityDescription) -> dict[str, Any]:
         debug = self.aws_data.get(DATA_SECTION_DEBUG, {})
         state = debug.get(DATA_DEBUG_WIFI_RSSI, 0)
 
@@ -837,7 +846,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_temperature_data(self, _entity_description) -> dict | None:
+    def _get_temperature_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         dynamic = self.aws_data.get(DATA_SECTION_DYNAMIC, {})
         iot_response = dynamic.get(DYNAMIC_TYPE_IOT_RESPONSE, {})
         temperature_int = iot_response.get(DYNAMIC_DESCRIPTION_TEMPERATURE, 0)
@@ -850,7 +861,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_network_name_data(self, _entity_description) -> dict | None:
+    def _get_network_name_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         wifi = self.aws_data.get(DATA_SECTION_WIFI, {})
         net_name = wifi.get(DATA_WIFI_NETWORK_NAME)
 
@@ -858,7 +871,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_clean_mode_data(self, _entity_description) -> dict | None:
+    def _get_clean_mode_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         cycle_info = self.aws_data.get(DATA_SECTION_CYCLE_INFO, {})
         cleaning_mode = cycle_info.get(DATA_CYCLE_INFO_CLEANING_MODE, {})
         mode = cleaning_mode.get(ATTR_MODE, CleanModes.REGULAR)
@@ -867,35 +882,45 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_power_supply_status_data(self, _entity_description) -> dict | None:
+    def _get_power_supply_status_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         state = self._system_details.power_unit_state.lower()
 
         result = {ATTR_STATE: None if state is None else state.lower()}
 
         return result
 
-    def _get_robot_status_data(self, _entity_description) -> dict | None:
+    def _get_robot_status_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         state = self._system_details.robot_state.lower()
 
         result = {ATTR_STATE: None if state is None else state.lower()}
 
         return result
 
-    def _get_robot_type_data(self, _entity_description) -> dict | None:
+    def _get_robot_type_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         state = self._system_details.robot_type
 
         result = {ATTR_STATE: state}
 
         return result
 
-    def _get_cycle_count_data(self, _entity_description) -> dict | None:
+    def _get_cycle_count_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         state = self._system_details.turn_on_count
 
         result = {ATTR_STATE: state}
 
         return result
 
-    def _get_vacuum_data(self, _entity_description) -> dict | None:
+    def _get_vacuum_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         cycle_info = self.aws_data.get(DATA_SECTION_CYCLE_INFO, {})
         cleaning_mode = cycle_info.get(DATA_CYCLE_INFO_CLEANING_MODE, {})
         mode = cleaning_mode.get(ATTR_MODE, CleanModes.REGULAR)
@@ -916,7 +941,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_remote_data(self, _entity_description) -> dict | None:
+    def _get_remote_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         state = self._system_details.is_manual_mode
         activity = self._system_details.activity
 
@@ -931,7 +958,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_led_mode_data(self, _entity_description) -> dict | None:
+    def _get_led_mode_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         led = self.aws_data.get(DATA_SECTION_LED, {})
         led_mode = str(led.get(DATA_LED_MODE, LED_MODE_BLINKING))
 
@@ -943,7 +972,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_led_data(self, _entity_description) -> dict | None:
+    def _get_led_data(self, _entity_description: EntityDescription) -> dict[str, Any]:
         led = self.aws_data.get(DATA_SECTION_LED, {})
         led_enable = led.get(DATA_LED_ENABLE, DEFAULT_ENABLE)
 
@@ -957,7 +986,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_led_intensity_data(self, _entity_description) -> dict | None:
+    def _get_led_intensity_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         led = self.aws_data.get(DATA_SECTION_LED, {})
         led_intensity = led.get(DATA_LED_INTENSITY, DEFAULT_LED_INTENSITY)
 
@@ -970,7 +1001,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_filter_status_data(self, _entity_description) -> dict | None:
+    def _get_filter_status_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         filter_bag_indication = self.aws_data.get(
             DATA_SECTION_FILTER_BAG_INDICATION, {}
         )
@@ -981,7 +1014,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         state = None
 
         for state_name in FILTER_BAG_STATUS:
-            state_range = FILTER_BAG_STATUS.get(state_name)
+            state_range = FILTER_BAG_STATUS[state_name]
             state_range_min = int(state_range[0])
             state_range_max = int(state_range[1])
 
@@ -997,12 +1030,14 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
                 ATTR_RESET_FBI: reset_fbi,
                 ATTR_STATUS: filter_state,
             },
-            ATTR_ICON: FILTER_BAG_ICONS.get(state),
+            ATTR_ICON: None if state is None else FILTER_BAG_ICONS.get(state),
         }
 
         return result
 
-    def _get_reset_filter_indicator_data(self, _entity_description) -> dict | None:
+    def _get_reset_filter_indicator_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         filter_bag_indication = self.aws_data.get(
             DATA_SECTION_FILTER_BAG_INDICATION, {}
         )
@@ -1023,7 +1058,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_cycle_time_data(self, _entity_description) -> dict | None:
+    def _get_cycle_time_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         cycle_info = self.aws_data.get(DATA_SECTION_CYCLE_INFO, {})
         cleaning_mode = cycle_info.get(DATA_CYCLE_INFO_CLEANING_MODE, {})
 
@@ -1061,7 +1098,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_cycle_time_left_data(self, _entity_description) -> dict | None:
+    def _get_cycle_time_left_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         calculated_state = self._system_details.calculated_state
 
         cycle_info = self.aws_data.get(DATA_SECTION_CYCLE_INFO, {})
@@ -1083,7 +1122,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             expected_cycle_end_time_ts
         )
 
-        state = 0
+        state: float = 0
         seconds_left = 0
         state_hours = None
 
@@ -1110,7 +1149,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_aws_broker_data(self, _entity_description) -> dict | None:
+    def _get_aws_broker_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         is_on = self._aws_client.status == ConnectivityStatus.CONNECTED
 
         result = {
@@ -1120,7 +1161,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return result
 
-    def _get_power_supply_connection_data(self, _entity_description) -> dict | None:
+    def _get_power_supply_connection_data(
+        self, _entity_description: EntityDescription
+    ) -> dict[str, Any]:
         """
         Return whether the power supply is connected to the Maytronics cloud.
 
@@ -1132,17 +1175,23 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         return {ATTR_IS_ON: is_connected.get(DATA_IS_CONNECTED)}
 
-    def _get_robot_error_data(self, entity_description) -> dict | None:
+    def _get_robot_error_data(
+        self, entity_description: EntityDescription
+    ) -> dict[str, Any]:
         result = self._get_error_code(entity_description, DATA_SECTION_ROBOT_ERROR)
 
         return result
 
-    def _get_pws_error_data(self, entity_description) -> dict | None:
+    def _get_pws_error_data(
+        self, entity_description: EntityDescription
+    ) -> dict[str, Any]:
         result = self._get_error_code(entity_description, DATA_SECTION_PWS_ERROR)
 
         return result
 
-    def _get_error_code(self, entity_description, data_section_key) -> dict | None:
+    def _get_error_code(
+        self, entity_description: EntityDescription, data_section_key: str
+    ) -> dict[str, Any]:
         data = self.aws_data
 
         system_state = data.get(DATA_SECTION_SYSTEM_STATE, {})
@@ -1167,10 +1216,10 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         return result
 
     async def _set_cleaning_mode(
-        self, _entity_description: EntityDescription, fan_speed
-    ):
-        data = self._get_vacuum_data(None)
-        attributes = data.get(ATTR_ATTRIBUTES)
+        self, _entity_description: EntityDescription, fan_speed: str
+    ) -> None:
+        data = self._get_vacuum_data(_entity_description)
+        attributes = data[ATTR_ATTRIBUTES]
         mode = attributes.get(ATTR_MODE)
 
         _LOGGER.debug(f"Change cleaning mode, State: {mode}, New: {fan_speed}")
@@ -1178,31 +1227,33 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         if mode != fan_speed:
             self._aws_client.set_cleaning_mode(fan_speed)
 
-    async def _set_led_mode(self, _entity_description: EntityDescription, option: str):
+    async def _set_led_mode(
+        self, _entity_description: EntityDescription, option: str
+    ) -> None:
         _LOGGER.debug(f"Change led mode, New: {option}")
 
         value = int(option)
 
         self._aws_client.set_led_mode(value)
 
-    async def _set_led_enabled(self, _entity_description: EntityDescription):
+    async def _set_led_enabled(self, _entity_description: EntityDescription) -> None:
         _LOGGER.debug("Enable LED light")
 
         self._aws_client.set_led_enabled(True)
 
-    async def _set_led_disabled(self, _entity_description: EntityDescription):
+    async def _set_led_disabled(self, _entity_description: EntityDescription) -> None:
         _LOGGER.debug("Disable LED light")
 
         self._aws_client.set_led_enabled(False)
 
     async def _set_led_intensity(
-        self, _entity_description: EntityDescription, intensity: int
-    ):
+        self, _entity_description: EntityDescription, intensity: float
+    ) -> None:
         self._aws_client.set_led_intensity(intensity)
 
     async def _set_cycle_time(
         self, _entity_description: EntityDescription, cycle_time: float
-    ):
+    ) -> None:
         # The robot ignores a new cycle time unless it is cleaning or starting up
         if self._system_details.calculated_state not in (
             CalculatedState.CLEANING,
@@ -1215,26 +1266,32 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         self._aws_client.set_cycle_time(int(cycle_time))
 
-    async def _reset_filter_indicator(self, _entity_description: EntityDescription):
+    async def _reset_filter_indicator(
+        self, _entity_description: EntityDescription
+    ) -> None:
         _LOGGER.debug("Reset filter bag indicator")
 
         self._aws_client.reset_filter_indicator()
 
-    async def _pickup(self, _entity_description: EntityDescription):
+    async def _pickup(self, _entity_description: EntityDescription) -> None:
         _LOGGER.debug("Pickup vacuum")
 
         self._aws_client.pickup()
 
-    async def _vacuum_start(self, _entity_description: EntityDescription, _state):
+    async def _vacuum_start(
+        self, _entity_description: EntityDescription, _state: VacuumActivity | None
+    ) -> None:
         _LOGGER.debug("Start vacuum")
 
-        data = self._get_vacuum_data(None)
-        attributes = data.get(ATTR_ATTRIBUTES)
+        data = self._get_vacuum_data(_entity_description)
+        attributes = data[ATTR_ATTRIBUTES]
         mode = attributes.get(ATTR_MODE, CleanModes.REGULAR)
 
         self._aws_client.set_cleaning_mode(mode)
 
-    async def _vacuum_pause(self, _entity_description: EntityDescription, state):
+    async def _vacuum_pause(
+        self, _entity_description: EntityDescription, state: VacuumActivity | None
+    ) -> None:
         _LOGGER.debug(f"Pause vacuum, State: {state}")
 
         # Docked also covers a robot that is programming, and one that was just
@@ -1248,7 +1305,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
         ):
             self._aws_client.pause()
 
-    async def _exit_joystick_mode(self, _entity_description: EntityDescription):
+    async def _exit_joystick_mode(self, _entity_description: EntityDescription) -> None:
         _LOGGER.debug("Exit joystick mode")
 
         # A running robot may be in manual mode without us knowing, after a restart
@@ -1258,7 +1315,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
     async def _set_joystick_mode(
         self, _entity_description: EntityDescription, activity: str
-    ):
+    ) -> None:
         _LOGGER.debug("Set joystick mode")
 
         if self._system_details.power_unit_state not in RUNNING_STATES:
@@ -1269,7 +1326,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
 
         self._aws_client.set_joystick_mode(JoystickDirection(activity))
 
-    def _set_system_status_details(self):
+    def _set_system_status_details(self) -> None:
         updated = self._system_details.update(self.aws_data)
 
         if updated:
@@ -1283,7 +1340,7 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator):
             )
 
     @staticmethod
-    def _get_date_time_from_timestamp(timestamp):
+    def _get_date_time_from_timestamp(timestamp: float) -> datetime:
         result = datetime.fromtimestamp(timestamp)
 
         return result
