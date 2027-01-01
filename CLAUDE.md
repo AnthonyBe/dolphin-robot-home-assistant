@@ -69,7 +69,7 @@ This is a Home Assistant custom integration for Maytronics Dolphin pool cleaners
 
 ### Testing
 
-Tests live in `tests/` and use pytest with `pytest-homeassistant`, whose version sets the Home Assistant version; keep it in step with `homeassistant` in `pyproject.toml`. CI also runs them on the newest Home Assistant. Only `test_*.py` files run. `tests/api_test.py`, `tests/genereate_aws_token_test.py` and `tests/translation_compare.py` are manual scripts that need live credentials or extra packages; pytest and ruff skip them. `.ruff.toml` also relaxes rules for the test files that came from upstream.
+Tests live in `tests/` and use pytest with `pytest-homeassistant`, whose version sets the Home Assistant version; keep it in step with `homeassistant` in `pyproject.toml`. CI also runs them on the newest Home Assistant. Only `test_*.py` files run. `tests/api_test.py` and `tests/translation_compare.py` are manual scripts that need live credentials or extra packages; pytest and ruff skip them. `.ruff.toml` also relaxes rules for the test files that came from upstream.
 
 ### Code Standards
 
