@@ -76,7 +76,7 @@ This is a fork of [sebr/dolphin-robot-home-assistant](https://github.com/sebr/do
 
 ## Creating a release
 
-1. Run `scripts/version-bump` on a new branch and pick the bump. Versions look like `1.5.0` for normal releases and `1.5.0b1` for betas, like Home Assistant's own. Versions up to v1.4.1 began with a `v`. For the first one without it, also remove v1.4.1 from `VERSION` in `scripts/check.py`.
+1. Run `scripts/version-bump` on a new branch and pick the bump. Versions look like `1.5.0` for normal releases and `1.5.0b1` for betas, like Home Assistant's own. Versions up to v1.4.1 began with a `v`.
 2. Rename `## Unreleased` (or the beta's heading) in `CHANGELOG.md` to the new version, open a `release: X.Y.Z` pull request and merge it.
 3. Run the **Release** workflow on `main` from the Actions tab. To see the version and notes first, run it with **Only show the version and notes**.
 

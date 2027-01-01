@@ -20,9 +20,8 @@ PACKAGE = "custom_components/mydolphin_plus"
 # never lower it to make a change pass
 MIN_COVERAGE = 88
 # 1.5.0, or 1.5.0b1 for a beta, like Home Assistant's own. It is also the tag.
-# v1.4.1 was the last with a "v": remove it here at the next release
 NUMBER = "(0|[1-9][0-9]*)"
-VERSION = re.compile(rf"v1\.4\.1|{NUMBER}\.{NUMBER}\.{NUMBER}(b[1-9][0-9]*)?")
+VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}(b[1-9][0-9]*)?")
 CHECKS = {
     "Ruff lint": ["ruff", "check", "."],
     "Ruff format": ["ruff", "format", "--check", "."],
@@ -60,11 +59,9 @@ def check_versions() -> tuple[bool, str]:
     released = re.search(
         r"^## (v?\d.*?)\s*$", (ROOT / "CHANGELOG.md").read_text("utf-8"), re.MULTILINE
     )
-    # Python versions have no "v"
-    prefix = "v" if version.startswith("v") else ""
     versions = {
         "manifest.json": version,
-        "pyproject.toml": f"{prefix}{pyproject['project']['version']}",
+        "pyproject.toml": pyproject["project"]["version"],
         "CHANGELOG.md": released.group(1) if released else "none",
     }
     if len(set(versions.values())) == 1:

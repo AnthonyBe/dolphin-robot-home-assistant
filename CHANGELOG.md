@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.2b1
+
+- All of the code is now checked for mistakes in how it handles the robot's data, such as using a value that isn't there. That touched almost every part of the integration, so please report anything that no longer works. Nothing should look or behave differently, apart from the next point
+- A few errors in the log say what went wrong, such as `The web session is closed`, instead of `'NoneType' object has no attribute 'get'`
+- Version numbers no longer start with a `v`. Updates work as before
+- Releases no longer include `mydolphin_plus.zip`. To install by hand, download the source code from the release and copy the folder as the README describes
+
 ## v1.4.1
 
 - The diagnostics download no longer shows your Wi-Fi network name. It was hidden in the robot's data, but still there as the state of the Network Name sensor

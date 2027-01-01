@@ -51,16 +51,9 @@ case "$CHOICE" in
     ;;
 esac
 
-# Update manifest.json using python for clean JSON writing
-python3 -c "
-import json
-with open('$MANIFEST', 'r') as f:
-    data = json.load(f)
-data['version'] = '$NEW_VERSION'
-with open('$MANIFEST', 'w') as f:
-    json.dump(data, f, indent=2)
-    f.write('\n')
-"
+# Change only the version line, to keep the rest of each file as it is
+sed -i.bak "s/^  \"version\": \".*\"$/  \"version\": \"${NEW_VERSION}\"/" "$MANIFEST"
+rm "$MANIFEST.bak"
 
 # pyproject.toml has the same version
 sed -i.bak "s/^version = \".*\"$/version = \"${NEW_VERSION}\"/" pyproject.toml
