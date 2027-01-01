@@ -5,7 +5,6 @@ target-version = "py314"
 # Manual scripts that talk to the live API; not run by pytest.
 extend-exclude = [
     "tests/api_test.py",
-    "tests/genereate_aws_token_test.py",
     "tests/translation_compare.py",
 ]
 
