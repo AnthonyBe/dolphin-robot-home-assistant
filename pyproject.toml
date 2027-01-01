@@ -34,8 +34,6 @@ explicit_package_bases = true
 [[tool.mypy.overrides]]
 module = [
     "custom_components.mydolphin_plus.managers.aws_client",
-    "custom_components.mydolphin_plus.managers.config_manager",
     "custom_components.mydolphin_plus.managers.coordinator",
-    "custom_components.mydolphin_plus.managers.rest_api",
 ]
 ignore_errors = true

@@ -5,10 +5,11 @@ import json
 import logging
 import sys
 import time
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from aiohttp import ClientResponseError, ClientSession, ClientTimeout
+from aiohttp import ClientResponse, ClientResponseError, ClientSession, ClientTimeout
 from aiohttp.hdrs import METH_GET, METH_POST
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
@@ -59,12 +60,12 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _build_headers(
-    base: dict | None = None,
+    base: dict[str, Any] | None = None,
     id_token: str | None = None,
-    extra: dict | None = None,
+    extra: dict[str, Any] | None = None,
     integration_info: IntegrationInfo | None = None,
-) -> dict:
-    headers = {}
+) -> dict[str, Any]:
+    headers: dict[str, Any] = {}
     if base:
         headers.update(base)
     if id_token:
@@ -79,9 +80,9 @@ def _build_headers(
 async def _cognito_call(
     session: ClientSession,
     target: str,
-    body: dict,
+    body: dict[str, Any],
     integration_info: IntegrationInfo | None = None,
-) -> dict:
+) -> dict[str, Any]:
     headers = _build_headers(
         base={
             "Content-Type": COGNITO_CONTENT_TYPE,
@@ -112,7 +113,8 @@ async def _cognito_call(
                     status=response.status,
                     error_type=error_type,
                 )
-            return json.loads(text)
+            result: dict[str, Any] = json.loads(text)
+            return result
     except LoginError:
         raise
     except Exception as ex:
@@ -124,7 +126,7 @@ async def cognito_initiate_auth(
     session: ClientSession,
     email: str,
     integration_info: IntegrationInfo | None = None,
-) -> dict:
+) -> dict[str, Any]:
     response = await _cognito_call(
         session,
         "InitiateAuth",
@@ -149,7 +151,7 @@ async def cognito_respond_otp(
     cognito_session: str,
     code: str,
     integration_info: IntegrationInfo | None = None,
-) -> dict:
+) -> dict[str, Any]:
     response = await _cognito_call(
         session,
         "RespondToAuthChallenge",
@@ -162,7 +164,7 @@ async def cognito_respond_otp(
         },
         integration_info=integration_info,
     )
-    auth = response.get("AuthenticationResult")
+    auth: dict[str, Any] | None = response.get("AuthenticationResult")
     if not auth or "IdToken" not in auth:
         raise LoginError("OTP rejected by Cognito")
     return auth
@@ -172,7 +174,7 @@ async def cognito_refresh(
     session: ClientSession,
     refresh_token: str,
     integration_info: IntegrationInfo | None = None,
-) -> dict:
+) -> dict[str, Any]:
     response = await _cognito_call(
         session,
         "InitiateAuth",
@@ -184,7 +186,7 @@ async def cognito_refresh(
         },
         integration_info=integration_info,
     )
-    auth = response.get("AuthenticationResult")
+    auth: dict[str, Any] | None = response.get("AuthenticationResult")
     if not auth or "IdToken" not in auth:
         raise LoginError("Refresh token rejected by Cognito")
     return auth
@@ -194,7 +196,7 @@ async def fetch_user_profile(
     session: ClientSession,
     id_token: str,
     integration_info: IntegrationInfo | None = None,
-) -> dict:
+) -> dict[str, Any]:
     headers = _build_headers(
         base=BEARER_HEADERS_BASE,
         id_token=id_token,
@@ -212,7 +214,7 @@ async def fetch_user_profile(
     except Exception as ex:
         raise LoginError(f"authenticate-user request failed: {ex}") from ex
 
-    data = payload.get(API_RESPONSE_DATA) or {}
+    data: dict[str, Any] = payload.get(API_RESPONSE_DATA) or {}
     if not data:
         raise LoginError(
             f"authenticate-user returned empty data, Alert: {payload.get(API_RESPONSE_ALERT)}"
@@ -222,9 +224,9 @@ async def fetch_user_profile(
 
 async def fetch_aws_credentials(
     session: ClientSession,
-    id_token: str,
+    id_token: str | None,
     integration_info: IntegrationInfo | None = None,
-) -> dict:
+) -> dict[str, Any]:
     headers = _build_headers(
         base=BEARER_HEADERS_BASE,
         id_token=id_token,
@@ -239,7 +241,7 @@ async def fetch_aws_credentials(
     except Exception as ex:
         raise LoginError(f"getToken request failed: {ex}") from ex
 
-    data = payload.get(API_RESPONSE_DATA) or {}
+    data: dict[str, Any] = payload.get(API_RESPONSE_DATA) or {}
     if not data.get("AccessKeyId"):
         raise LoginError(
             f"getToken returned no credentials, Alert: {payload.get(API_RESPONSE_ALERT)}"
@@ -248,7 +250,7 @@ async def fetch_aws_credentials(
 
 
 class RestAPI:
-    data: dict
+    data: dict[str, Any]
 
     _hass: HomeAssistant | None
     _status: ConnectivityStatus | None
@@ -258,7 +260,9 @@ class RestAPI:
 
     _device_loaded: bool
 
-    def __init__(self, hass: HomeAssistant | None, config_manager: ConfigManager):
+    def __init__(
+        self, hass: HomeAssistant | None, config_manager: ConfigManager
+    ) -> None:
         try:
             self._hass = hass
             self.data = {}
@@ -267,17 +271,17 @@ class RestAPI:
             self._status = None
             self._session = None
             self._device_loaded = False
-            self._local_async_dispatcher_send = None
+            self._local_async_dispatcher_send: Callable[..., None] | None = None
 
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
-            line_number = tb.tb_lineno
+            line_number = tb.tb_lineno if tb else None
             _LOGGER.error(
                 f"Failed to load MyDolphin Plus API, error: {ex}, line: {line_number}"
             )
 
     @property
-    def is_connected(self):
+    def is_connected(self) -> bool:
         return self._session is not None
 
     @property
@@ -289,8 +293,21 @@ class RestAPI:
         return self._status
 
     @property
-    def _is_home_assistant(self):
+    def _is_home_assistant(self) -> bool:
         return self._hass is not None
+
+    @property
+    def _web_session(self) -> ClientSession:
+        """
+        The open web session.
+
+        Unloading the integration closes it, even while a request waits to be
+        sent. That request then fails like any other, which its caller handles.
+        """
+        if self._session is None:
+            raise LoginError("The web session is closed")
+
+        return self._session
 
     def _redact(self, value: Any) -> str:
         """Return a value as text for the log, without what identifies the user."""
@@ -303,14 +320,14 @@ class RestAPI:
             ),
         )
 
-    async def initialize(self):
+    async def initialize(self) -> None:
         _LOGGER.info("Initializing MyDolphin API")
 
         await self._integration_info.initialize(self._hass)
         await self._initialize_session()
         await self._login()
 
-    async def terminate(self):
+    async def terminate(self) -> None:
         """Release the web session."""
         if self._session is None:
             return
@@ -325,27 +342,27 @@ class RestAPI:
         self._session = None
         self._set_status(ConnectivityStatus.DISCONNECTED, "terminate requested")
 
-    async def _initialize_session(self):
+    async def _initialize_session(self) -> None:
         # Every reconnect comes through here; a new session each time would stay
         # registered with Home Assistant until it stops
         if self._session is not None and not self._session.closed:
             return
 
         try:
-            if self._is_home_assistant:
+            if self._hass is not None:
                 self._session = async_create_clientsession(hass=self._hass)
             else:
                 self._session = ClientSession()
 
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
-            line_number = tb.tb_lineno
+            line_number = tb.tb_lineno if tb else None
             message = (
                 f"Failed to initialize session, Error: {ex!s}, Line: {line_number}"
             )
             self._set_status(ConnectivityStatus.FAILED, message)
 
-    async def update(self):
+    async def update(self) -> None:
         if self._status != ConnectivityStatus.CONNECTED:
             return
 
@@ -368,7 +385,7 @@ class RestAPI:
 
         _LOGGER.debug(f"API Data updated: {async_redact_data(self.data, TO_REDACT)}")
 
-    async def _login(self):
+    async def _login(self) -> None:
         if self._config_manager.refresh_token is None:
             self._set_status(
                 ConnectivityStatus.EXPIRED_TOKEN,
@@ -404,7 +421,7 @@ class RestAPI:
 
         try:
             auth = await cognito_refresh(
-                self._session,
+                self._web_session,
                 refresh_token,
                 integration_info=self._integration_info,
             )
@@ -432,8 +449,8 @@ class RestAPI:
         return True
 
     async def _bearer_post(
-        self, url: str, body: str | dict | None = None
-    ) -> dict | None:
+        self, url: str, body: str | dict[str, Any] | None = None
+    ) -> dict[str, Any] | None:
         headers = _build_headers(
             base=BEARER_HEADERS_BASE,
             id_token=self._config_manager.id_token,
@@ -442,7 +459,7 @@ class RestAPI:
         )
         return await self._async_send(METH_POST, url, headers, data=body or "")
 
-    async def _bearer_get(self, url: str) -> dict | None:
+    async def _bearer_get(self, url: str) -> dict[str, Any] | None:
         headers = _build_headers(
             base=BEARER_HEADERS_BASE,
             id_token=self._config_manager.id_token,
@@ -450,27 +467,31 @@ class RestAPI:
         )
         return await self._async_send(METH_GET, url, headers)
 
+    @staticmethod
+    async def _read_json(response: ClientResponse) -> dict[str, Any]:
+        response.raise_for_status()
+        payload: dict[str, Any] = await response.json()
+        return payload
+
     async def _async_send(
         self,
         method: str,
         url: str,
-        headers: dict,
-        data: str | dict | None = None,
+        headers: dict[str, Any],
+        data: str | dict[str, Any] | None = None,
         *,
         retry_on_unauthorized: bool = True,
-    ) -> dict | None:
+    ) -> dict[str, Any] | None:
         try:
             _LOGGER.debug(f"Sending {method} {url}")
             if method == METH_POST:
-                async with self._session.post(
+                async with self._web_session.post(
                     url, headers=headers, data=data
                 ) as response:
-                    response.raise_for_status()
-                    return await response.json()
+                    return await self._read_json(response)
             else:
-                async with self._session.get(url, headers=headers) as response:
-                    response.raise_for_status()
-                    return await response.json()
+                async with self._web_session.get(url, headers=headers) as response:
+                    return await self._read_json(response)
         except ClientResponseError as crex:
             refreshed = await self._handle_client_error(
                 url, method, crex, refresh_on_unauthorized=retry_on_unauthorized
@@ -532,7 +553,7 @@ class RestAPI:
 
     async def _load_optional_data(
         self, label: str, method: str, url: str, **kwargs: Any
-    ) -> dict | None:
+    ) -> dict[str, Any] | None:
         """
         Send a request whose data the integration can do without.
 
@@ -553,7 +574,7 @@ class RestAPI:
         timeout = ClientTimeout(total=OPTIONAL_REQUEST_TIMEOUT_SECONDS)
 
         try:
-            async with self._session.request(
+            async with self._web_session.request(
                 method, url, headers=headers, timeout=timeout, **kwargs
             ) as response:
                 response.raise_for_status()
@@ -623,7 +644,7 @@ class RestAPI:
         if clean_modes is not None:
             self.data[DATA_ROBOT_CLEAN_MODES] = clean_modes
 
-    async def _refresh_aws_credentials(self):
+    async def _refresh_aws_credentials(self) -> None:
         # Use cached creds when still valid
         if await self._are_cached_credentials_valid():
             _LOGGER.info("Using cached AWS IoT credentials (still valid)")
@@ -665,7 +686,7 @@ class RestAPI:
 
         try:
             data = await fetch_aws_credentials(
-                self._session,
+                self._web_session,
                 self._config_manager.id_token,
                 integration_info=self._integration_info,
             )
@@ -717,7 +738,7 @@ class RestAPI:
         status: ConnectivityStatus,
         message: str | None = None,
         force_log_level: int | None = None,
-    ):
+    ) -> None:
         log_level = (
             ConnectivityStatus.get_log_level(status)
             if force_log_level is None
@@ -784,7 +805,7 @@ class RestAPI:
         self._set_status(status, message)
         return False
 
-    def _handle_server_timeout(self, endpoint: str, method: str):
+    def _handle_server_timeout(self, endpoint: str, method: str) -> None:
         message = (
             "Failed to send HTTP request due to timeout, "
             f"Endpoint: {endpoint}, "
@@ -794,9 +815,9 @@ class RestAPI:
 
     def _handle_general_request_failure(
         self, endpoint: str, method: str, ex: Exception
-    ):
+    ) -> None:
         exc_type, exc_obj, tb = sys.exc_info()
-        line_number = tb.tb_lineno
+        line_number = tb.tb_lineno if tb else None
         message = (
             "Failed to send HTTP request, "
             f"Endpoint: {endpoint}, "
@@ -806,11 +827,11 @@ class RestAPI:
         )
         self._set_status(ConnectivityStatus.FAILED, message)
 
-    def set_local_async_dispatcher_send(self, callback):
+    def set_local_async_dispatcher_send(self, callback: Callable[..., None]) -> None:
         self._local_async_dispatcher_send = callback
 
     def _async_dispatcher_send(self, signal: str, *args: Any) -> None:
-        if self._hass is None:
-            self._local_async_dispatcher_send(signal, *args)
-        else:
+        if self._hass is not None:
             dispatcher_send(self._hass, signal, *args)
+        elif self._local_async_dispatcher_send is not None:
+            self._local_async_dispatcher_send(signal, *args)
