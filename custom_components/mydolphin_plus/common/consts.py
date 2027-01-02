@@ -156,6 +156,9 @@ RECONNECT_BACKOFF_MAX = timedelta(minutes=15)  # Maximum backoff time
 # How long the AWS connection may stay down, with no retry under way, before
 # the coordinator starts one itself
 AWS_RECONNECT_GRACE = timedelta(minutes=2)
+# How long Home Assistant's own connection may be down before the last state it
+# got counts as out of date. Short drops are normal, a couple a day
+CLOUD_LOST_AFTER = timedelta(minutes=5)
 
 # How long the power supply can be offline before Home Assistant raises a
 # repair. Long enough for power cuts, router restarts and pool maintenance

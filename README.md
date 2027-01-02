@@ -131,7 +131,17 @@ These look like faults, but they are how the robot and the Maytronics cloud work
 
 ### Connection
 
-- **The robot keeps cleaning while it is offline.** Its schedule runs in the power supply, so a lost Wi-Fi connection doesn't stop it. Home Assistant shows its entities as unavailable until it reconnects, apart from the two connection sensors.
+- **The robot keeps cleaning while it is offline.** Its schedule runs in the power supply, so a lost Wi-Fi connection doesn't stop it. Home Assistant shows its entities as unavailable until it reconnects, apart from the two connection sensors. In automations, use `not_from: unavailable` if coming back shouldn't count as a change.
+- **Home Assistant loses its own connection now and then**, often for a minute or so and sometimes for 10. The **AWS Broker** sensor shows it, and it reconnects by itself. The other entities keep their last state for 5 minutes, then become unavailable. Commands show an error in those first 5 minutes. After that, Home Assistant skips them without an error, as it does for any unavailable entity. If an automation has to know, check the robot first:
+
+  ```yaml
+  - condition: not
+    conditions:
+      - condition: state
+        entity_id: vacuum.{robot_name}
+        state: unavailable
+  ```
+
 - **Reloading soon after a restart logs a warning** that the token fetch is rate limited. The integration tries anyway and normally connects.
 
 ## Vacuum Entity

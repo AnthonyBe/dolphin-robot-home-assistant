@@ -313,14 +313,17 @@ Some ways the AWS connection ends start no retry:
 
 - AWS closes the connection: the client goes `DISCONNECTED`, which the coordinator does not act on, and later `FAILED` transitions are ignored
 - A failure arrives while a retry is already under way, and is dropped
+- The login fails again: the API status stays `FAILED`, and only a change sends a signal
 
-Without a retry, commands are not sent (`_publish` logs `Broker is not connected`) until the integration reloads.
+Without a retry, commands fail until the integration reloads.
 
-So the coordinator records when the AWS client last went to a disconnected status (`_aws_down_since`), and clears it when it reaches `CONNECTING` or `CONNECTED`. On each poll (every 30 seconds), `_reconnect_if_stuck()` starts `_handle_connection_failure()` as a background task when:
+So the coordinator records when the AWS client last went to a disconnected status (`_aws_down_since`), and clears it when it reaches `CONNECTING` or `CONNECTED`. It also starts after a first login that fails. On each poll (every 30 seconds), `_reconnect_if_stuck()` starts `_handle_connection_failure()` as a background task when:
 
 - the client has been down for longer than `AWS_RECONNECT_GRACE` (2 minutes)
 - no retry is under way (`_reconnect_pending`)
 - no reauthentication is in progress
+
+Home Assistant only polls while something listens to the coordinator, and the entities are only created after the first login. So `initialize()` adds a listener of its own. Without it, a login that failed twice at startup was never tried again.
 
 Only one retry runs at a time: `_handle_connection_failure()` returns at once while `_reconnect_pending` is set. When a retry finishes and the client is still down, the timer restarts, so the new connection gets the full grace period before the watchdog acts.
 
