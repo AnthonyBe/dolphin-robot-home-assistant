@@ -111,7 +111,9 @@ sequenceDiagram
 
     User->>Entity: Call service (e.g. vacuum.start)
 
-    alt isConnected.connected is false
+    alt Home Assistant is not connected to AWS IoT
+        Entity-->>User: Raise cloud_disconnected error
+    else isConnected.connected is false
         Entity-->>User: Raise robot_offline error
     end
 
@@ -142,6 +144,15 @@ sequenceDiagram
 
     Note over Entity: Next refresh shows updated state
 ```
+
+### Home Assistant disconnected
+
+Nothing is sent while the AWS client isn't `CONNECTED`, and no new state arrives. This is Home Assistant's own connection, which drops now and then, and not the robot's. So:
+
+- Commands raise a `cloud_disconnected` error while the entities are still available. Once they are unavailable, Home Assistant drops them from the call before it reaches the integration, without an error. The same goes for `robot_offline` below. `_publish` also raises `CommandNotSentError` if sending fails, which becomes the same error. Nothing is sent later, as an old start could surprise someone in the pool
+- After `CLOUD_LOST_AFTER` (5 minutes), every entity except AWS Broker is unavailable (`is_state_current`). Shorter drops keep the last state, so that automations don't run each time
+
+A command counts as sent once the AWS library has taken it. A connection that has died without the library noticing yet can still lose one.
 
 ### Robot offline
 

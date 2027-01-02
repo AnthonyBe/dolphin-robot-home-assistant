@@ -34,20 +34,26 @@ jobs:
 
       - name: Check that it can be published
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.release.outputs.version }}
           PREVIEW: ${{ inputs.preview }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           newest=$(git ls-remote origin "refs/heads/$DEFAULT_BRANCH" | cut -f1)
-          tag=$(git ls-remote origin "refs/tags/$VERSION")
+          # On its own, so that the step stops if this fails
+          tags=$(git ls-remote origin "refs/tags/$VERSION" "refs/tags/$VERSION^{}")
+          # The last line is the commit, also for a tag with a message
+          tag=$(tail -n 1 <<< "$tags" | cut -f1)
           if [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
             problem="Run this on $DEFAULT_BRANCH, not $GITHUB_REF_NAME"
           elif [ "$newest" != "$GITHUB_SHA" ]; then
             # Running an old run again would publish the code from back then
             problem="$DEFAULT_BRANCH has changed. Start a new run, not this one again"
-          elif [ -n "$tag" ]; then
+          elif [ -n "$tag" ] && [ "$tag" != "$GITHUB_SHA" ]; then
             # gh would publish whatever the existing tag points at
-            problem="$VERSION is already tagged. Set a new version first"
+            problem="$VERSION is already tagged on other code. Set a new version first"
+          elif [ -n "$tag" ] && gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null; then
+            problem="$VERSION is already published. Set a new version first"
           else
             exit 0
           fi
@@ -71,7 +77,8 @@ jobs:
             cat "$RUNNER_TEMP/notes.md"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Creates the tag and the release together, so neither exists alone
+      # Creates the tag and the release. If GitHub fails in between, a new run
+      # publishes the tag that is already there
       - name: Publish
         if: ${{ !inputs.preview }}
         env:

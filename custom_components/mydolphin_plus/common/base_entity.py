@@ -16,6 +16,7 @@ from ..managers.coordinator import (
     MyDolphinPlusConfigEntry,
     MyDolphinPlusCoordinator,
 )
+from ..models.exceptions import CommandNotSentError
 from .consts import ATTR_ACTIONS, DATA_ROBOT_FAMILY, DOMAIN, TO_REDACT_ENTITIES
 from .entity_descriptions import MyDolphinPlusEntityDescription, get_entity_descriptions
 from .robot_family import RobotFamily
@@ -127,8 +128,14 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity[MyDolphinPlusCoordinator]):
 
     @property
     def available(self) -> bool:
-        """Return False while the power supply is offline, as its state is stale."""
+        """Return False while the power supply or the cloud is out of reach."""
         if not super().available:
+            return False
+
+        if self._local_entity_description.available_disconnected:
+            return True
+
+        if not self._local_coordinator.is_state_current:
             return False
 
         return (
@@ -137,6 +144,9 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity[MyDolphinPlusCoordinator]):
         )
 
     async def async_execute_device_action(self, key: str, *kwargs: Any) -> None:
+        if not self._local_coordinator.is_cloud_connected:
+            raise self._command_not_sent()
+
         # AWS would hold the command until the robot comes back, so fail now
         if not self._local_coordinator.is_power_supply_online:
             raise HomeAssistantError(
@@ -148,9 +158,19 @@ class MyDolphinPlusBaseEntity(CoordinatorEntity[MyDolphinPlusCoordinator]):
             self.entity_description, key
         )
 
-        await async_device_action(self.entity_description, *kwargs)
+        try:
+            await async_device_action(self.entity_description, *kwargs)
+        except CommandNotSentError as err:
+            _LOGGER.warning(str(err))
+            raise self._command_not_sent() from err
 
         await self.coordinator.async_request_refresh()
+
+    @staticmethod
+    def _command_not_sent() -> HomeAssistantError:
+        return HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="cloud_disconnected"
+        )
 
     def update_component(self, data: dict[str, Any] | None) -> None:
         pass

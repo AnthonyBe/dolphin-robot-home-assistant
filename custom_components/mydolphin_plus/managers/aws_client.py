@@ -90,6 +90,7 @@ from ..common.power_supply_state import RUNNING_STATES, PowerSupplyState
 from ..common.redaction import redact
 from ..common.robot_family import RobotFamily
 from ..common.robot_state import RobotState
+from ..models.exceptions import CommandNotSentError
 from ..models.topic_data import TopicData
 from .config_manager import ConfigManager
 
@@ -384,6 +385,9 @@ class AWSClient:
 
                 self._publish(self._topics.get)
 
+        except CommandNotSentError as ex:
+            _LOGGER.warning(str(ex))
+
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
             line_number = tb.tb_lineno if tb else None
@@ -538,6 +542,10 @@ class AWSClient:
                 elif topic == self._topics.update_accepted:
                     self._send_started_mode_cycle_time(reported)
 
+        except CommandNotSentError as ex:
+            # The message itself was read. Only the answer to it wasn't sent
+            _LOGGER.warning(str(ex))
+
         except Exception as ex:
             exc_type, exc_obj, tb = sys.exc_info()
             line_number = tb.tb_lineno if tb else None
@@ -637,30 +645,27 @@ class AWSClient:
             data = {}
 
         payload = json.dumps(data)
+        message = f"message {self._redact(data)} to {self._redact(topic)}"
 
-        if self._status == ConnectivityStatus.CONNECTED:
-            try:
-                if self._awsiot_client is not None:
-                    publish_future, packet_id = self._awsiot_client.publish(
-                        topic, payload, mqtt.QoS.AT_MOST_ONCE
-                    )
-                    self._pre_publish_message(packet_id, topic, payload)
-
-                    publish_future.add_done_callback(
-                        self._on_publish_completed_callback
-                    )
-
-            except Exception as ex:
-                _LOGGER.error(
-                    f"Error while trying to publish message: {self._redact(data)} "
-                    f"to {self._redact(topic)}, Error: {ex!s}"
-                )
-
-        else:
-            _LOGGER.error(
-                f"Failed to publish message: {self._redact(data)} "
-                f"to {self._redact(topic)}, Broker is not connected"
+        if self._status != ConnectivityStatus.CONNECTED or self._awsiot_client is None:
+            raise CommandNotSentError(
+                f"Could not send {message}: not connected to AWS IoT"
             )
+
+        try:
+            publish_future, packet_id = self._awsiot_client.publish(
+                topic, payload, mqtt.QoS.AT_MOST_ONCE
+            )
+            # The library reports a message it refuses here, and doesn't raise
+            if publish_future.done():
+                publish_future.result()
+        except Exception as ex:
+            raise CommandNotSentError(
+                f"Could not send {message}: {self._redact(ex)}"
+            ) from ex
+
+        self._pre_publish_message(packet_id, topic, payload)
+        publish_future.add_done_callback(self._on_publish_completed_callback)
 
     def _pre_publish_message(self, message_id: int, topic: str, payload: str) -> None:
         _LOGGER.debug(
@@ -753,19 +758,19 @@ class AWSClient:
         data = self._get_led_settings(DATA_LED_MODE, mode)
 
         _LOGGER.info(f"Set led mode, Desired: {data}")
-        self._send_desired_command(data)
+        self._send_led_settings(data)
 
     def set_led_intensity(self, intensity: float) -> None:
         data = self._get_led_settings(DATA_LED_INTENSITY, intensity)
 
         _LOGGER.info(f"Set led intensity, Desired: {data}")
-        self._send_desired_command(data)
+        self._send_led_settings(data)
 
     def set_led_enabled(self, is_enabled: bool) -> None:
         data = self._get_led_settings(DATA_LED_ENABLE, is_enabled)
 
         _LOGGER.info(f"Set led enabled mode, Desired: {data}")
-        self._send_desired_command(data)
+        self._send_led_settings(data)
 
     def set_joystick_mode(self, direction: JoystickDirection) -> None:
         request_data = {
@@ -853,12 +858,18 @@ class AWSClient:
             DATA_LED_MODE: LED_MODE_BLINKING,
         }
 
-        request_data = self.data.get(DATA_SECTION_LED, default_data)
-        request_data[key] = value
+        return {
+            DATA_SECTION_LED: {
+                **self.data.get(DATA_SECTION_LED, default_data),
+                key: value,
+            }
+        }
 
-        data = {DATA_SECTION_LED: request_data}
+    def _send_led_settings(self, data: dict[str, Any]) -> None:
+        """Send the LED's settings, and show them before the robot confirms."""
+        self._send_desired_command(data)
 
-        return data
+        self.data.setdefault(DATA_SECTION_LED, {}).update(data[DATA_SECTION_LED])
 
     def _set_status(
         self, status: ConnectivityStatus, message: str | None = None
