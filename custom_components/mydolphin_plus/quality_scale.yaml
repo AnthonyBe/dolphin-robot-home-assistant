@@ -69,7 +69,9 @@ rules:
   parallel-updates:
     status: todo
     comment: Not set on any platform.
-  reauthentication-flow: done
+  reauthentication-flow:
+    status: todo
+    comment: Signing in again accepts another robot's account.
   test-coverage:
     status: todo
     comment: 92%. The rule asks for more than 95%.
