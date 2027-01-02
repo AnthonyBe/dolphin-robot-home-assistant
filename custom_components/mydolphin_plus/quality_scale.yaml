@@ -1,0 +1,133 @@
+# Our own assessment against the Home Assistant quality scale. Custom integrations
+# are not given an official tier. Update a rule in the pull request that changes it.
+# https://contributors.home-assistant.io/core/quality-scale/
+rules:
+  # Bronze
+  action-setup:
+    status: exempt
+    comment: No actions of its own.
+  appropriate-polling: done
+  brands: done
+  common-modules:
+    status: todo
+    comment: The coordinator and base entity are in managers/ and common/.
+  config-flow-test-coverage:
+    status: todo
+    comment: 72% of config_flow.py and 86% of flow_manager.py.
+  config-flow:
+    status: todo
+    comment: The fields have no data_description.
+  dependency-transparency:
+    status: todo
+    comment: Can't be met with awsiotsdk. Amazon publishes it from its own private build system.
+  docs-actions:
+    status: exempt
+    comment: No actions of its own.
+  docs-triggers:
+    status: exempt
+    comment: No triggers.
+  docs-conditions:
+    status: exempt
+    comment: No conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions:
+    status: todo
+    comment: The README only covers switching versions.
+  entity-event-setup: done
+  entity-unique-id:
+    status: todo
+    comment: Built from the names, so a new robot name or language makes new entities.
+  has-entity-name:
+    status: todo
+    comment: Names include the robot name. Agree first, as it can change names and IDs.
+  runtime-data: done
+  test-before-configure: done
+  test-before-setup:
+    status: todo
+    comment: An unexpected error ends the set-up without a retry.
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: todo
+    comment: An unknown remote command raises an error that Home Assistant cannot explain.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: todo
+    comment: Signing in again from the options is not described.
+  docs-installation-parameters:
+    status: todo
+    comment: The title field is not described.
+  entity-unavailable: done
+  integration-owner: done
+  log-when-unavailable:
+    status: todo
+    comment: Every reconnect attempt logs a warning.
+  parallel-updates:
+    status: todo
+    comment: Not set on any platform.
+  reauthentication-flow:
+    status: todo
+    comment: Signing in again accepts another robot's account.
+  test-coverage:
+    status: todo
+    comment: 93%. The rule asks for more than 95%.
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery-update-info:
+    status: exempt
+    comment: Cloud only. No local address is used.
+  discovery:
+    status: todo
+    comment: Possible by the power supply's network address, but only once the integration is installed.
+  docs-data-update:
+    status: todo
+    comment: How often data is fetched is not described.
+  docs-examples:
+    status: todo
+    comment: There are dashboard examples, but no automations.
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases:
+    status: todo
+    comment: Not described.
+  dynamic-devices:
+    status: exempt
+    comment: One robot for each account.
+  entity-category: done
+  entity-device-class:
+    status: todo
+    comment: Sensors with a fixed set of states should be enums.
+  entity-disabled-by-default:
+    status: todo
+    comment: Signal strength and network name are on by default.
+  entity-translations:
+    status: todo
+    comment: Names are looked up in the code instead of by Home Assistant.
+  exception-translations:
+    status: todo
+    comment: A failed update and an unknown remote command are only in English.
+  icon-translations:
+    status: todo
+    comment: Icons are set in the code. Move them to icons.json.
+  reconfiguration-flow:
+    status: exempt
+    comment: Only the login can change, which reauthentication covers.
+  repair-issues: done
+  stale-devices:
+    status: exempt
+    comment: One robot for each account.
+
+  # Platinum
+  async-dependency:
+    status: todo
+    comment: Can't be met with awsiotsdk, which runs its own threads. Its asyncio support is only for HTTP.
+  inject-websession: done
+  strict-typing:
+    status: todo
+    comment: mypy strict passes, but the typed config entry is not used everywhere.
