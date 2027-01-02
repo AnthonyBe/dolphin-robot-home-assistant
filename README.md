@@ -412,7 +412,7 @@ Two rules can't be met as long as the integration uses `awsiotsdk`, Amazon's own
 
 Replacing it would mean rewriting the part that controls the robot, with a risk of new faults and little that you would notice. There is no plan for that now.
 
-Home Assistant doesn't [suggest Marketplace integrations](https://contributors.home-assistant.io/blog/2026/12/01/new-integrations-go-to-the-marketplace/) for devices it finds on your network, as it does for the ones it ships. It can only discover the power supply once this integration is installed. So `discovery` can be met, but it helps less here.
+Home Assistant doesn't [suggest Marketplace integrations](https://contributors.home-assistant.io/blog/2026/12/01/new-integrations-go-to-the-marketplace/) for devices it finds on your network, as it does for the ones it ships. This integration doesn't discover the power supply yet either. That could be added, so `discovery` can be met, but it would only work once the integration is installed.
 
 The rules about entity names and unique IDs (`has-entity-name`, `entity-unique-id` and `entity-translations`) can be met, but aren't yet. The IDs are built from the robot's name and the language, so changing them needs a migration that keeps your entity IDs, history and automations.
 
