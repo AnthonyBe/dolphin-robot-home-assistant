@@ -5,14 +5,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from homeassistant.components.diagnostics import REDACTED, async_redact_data
+from homeassistant.components.diagnostics import REDACTED
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .common.consts import TO_REDACT, TO_REDACT_ENTITIES
+from .common.consts import TO_REDACT_ENTITIES
 from .managers.coordinator import (
     MyDolphinPlusConfigEntry,
     MyDolphinPlusCoordinator,
@@ -38,9 +38,7 @@ def _async_get_diagnostics(
     _LOGGER.debug("Getting diagnostic information")
 
     identifiers = coordinator.get_device_fields()["identifiers"]
-    debug_data = coordinator.get_device_debug_data()
-
-    data = async_redact_data(debug_data, TO_REDACT)
+    data = coordinator.get_shareable_debug_data()
 
     data["disabled_by"] = entry.disabled_by
     data["disabled_polling"] = entry.pref_disable_polling

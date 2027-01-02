@@ -363,7 +363,7 @@ logger:
     custom_components.mydolphin_plus: debug
 ```
 
-Then attach the logs and the integration's diagnostics: **Settings > Devices & Services > MyDolphin Plus > ⋮ > Download diagnostics**. Both hide your email address, tokens, AWS keys, the robot's serial numbers and your Wi-Fi network name. Check a log before you post it all the same: error messages from Maytronics are mostly logged as they arrive, other integrations write to the same log, and logs from v1.4.0 and older can show the serial numbers and network name.
+Then attach the logs and the integration's diagnostics: **Settings > Devices & Services > MyDolphin Plus > ⋮ > Download diagnostics**. Both hide your email address, tokens, AWS keys, the robot's serial numbers and your Wi-Fi network name. Check a log before you post it all the same: error messages from Maytronics are mostly logged as they arrive, other integrations write to the same log, and logs from v1.4.0 and older can show the serial numbers, and logs and diagnostics from 1.4.2b1 and older can show the network name.
 
 ### Login code problems
 

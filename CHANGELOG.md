@@ -1,8 +1,9 @@
 # Changelog
 
-## 1.4.2b1
+## 1.4.2b2
 
-- All of the code is now checked for mistakes in how it handles the robot's data, such as using a value that isn't there. That touched almost every part of the integration, so please report anything that no longer works. Nothing should look or behave differently, apart from the next point
+- The diagnostics download and debug logs no longer show your Wi-Fi network name in a list of details that the power supply sends. v1.4.1 hid the name everywhere else, but missed this list. The whole list is hidden now, as it also has a hardware code. If you posted diagnostics or a debug log from an older version, you may want to edit it
+- All of the code is now checked for mistakes in how it handles the robot's data, such as using a value that isn't there. That touched almost every part of the integration, so please report anything that no longer works. Nothing should look or behave differently, apart from the other changes listed here
 - A few errors in the log say what went wrong, such as `The web session is closed`, instead of `'NoneType' object has no attribute 'get'`
 - Version numbers no longer start with a `v`. Updates work as before
 - Releases no longer include `mydolphin_plus.zip`. To install by hand, download the source code from the release and copy the folder as the README describes

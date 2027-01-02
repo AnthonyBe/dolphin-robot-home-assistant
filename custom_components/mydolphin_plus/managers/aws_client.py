@@ -53,10 +53,12 @@ from ..common.consts import (
     DATA_SECTION_FILTER_BAG_INDICATION,
     DATA_SECTION_LED,
     DATA_SECTION_SYSTEM_STATE,
+    DATA_SECTION_WIFI,
     DATA_STATE_DESIRED,
     DATA_STATE_REPORTED,
     DATA_SYSTEM_STATE_PWS_STATE,
     DATA_SYSTEM_STATE_ROBOT_STATE,
+    DATA_WIFI_NETWORK_NAME,
     DEFAULT_ENABLE,
     DEFAULT_LED_INTENSITY,
     DEFAULT_TIME_PART,
@@ -189,14 +191,23 @@ class AWSClient:
     def data(self) -> dict[str, Any]:
         return self._data
 
+    @property
+    def network_name(self) -> str | None:
+        """The Wi-Fi network the power supply is on, once it has reported it."""
+        wifi = self.data.get(DATA_SECTION_WIFI) or {}
+        network_name: str | None = wifi.get(DATA_WIFI_NETWORK_NAME)
+
+        return network_name
+
     def _redact(self, value: Any) -> str:
-        """Return a value as text for the log, without the serial numbers."""
+        """Return a value as text for the log, without what identifies the user."""
         return redact(
             value,
             (
                 self._config_manager.motor_unit_serial,
                 self._config_manager.serial_number,
             ),
+            self.network_name,
         )
 
     async def close(self) -> None:

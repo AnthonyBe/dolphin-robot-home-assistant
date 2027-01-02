@@ -132,6 +132,7 @@ from ..common.consts import (
 )
 from ..common.joystick_direction import JoystickDirection
 from ..common.power_supply_state import RUNNING_STATES
+from ..common.redaction import redact_data
 from ..models.system_details import SystemDetails
 from .aws_client import AWSClient
 from .config_manager import ConfigManager
@@ -352,6 +353,20 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "api": self.api_data,
             "aws_client": self._aws_client.data,
         }
+
+        return data
+
+    def get_shareable_debug_data(self) -> dict[str, Any]:
+        """Return the debug data without what identifies the user."""
+        data: dict[str, Any] = redact_data(
+            self.get_device_debug_data(),
+            (
+                self._config_manager.motor_unit_serial,
+                self._config_manager.serial_number,
+                self._config_manager.config_data.username,
+            ),
+            self._aws_client.network_name,
+        )
 
         return data
 

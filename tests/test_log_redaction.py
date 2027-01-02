@@ -18,12 +18,12 @@ from custom_components.mydolphin_plus.common.consts import (
     DYNAMIC_CONTENT_SERIAL_NUMBER,
     ROBOT_FEATURES_URL,
 )
-from custom_components.mydolphin_plus.common.redaction import redact
+from custom_components.mydolphin_plus.common.redaction import redact, redact_data
 from custom_components.mydolphin_plus.managers.aws_client import AWSClient
 from custom_components.mydolphin_plus.managers.config_manager import ConfigManager
 from custom_components.mydolphin_plus.managers.rest_api import RestAPI
 
-from .cloud import MOTOR, SERIAL, SHADOW_TOPIC, _done
+from .cloud import DYNAMIC_TOPIC, MOTOR, PWS_RESPONSE, SERIAL, SHADOW_TOPIC, _done
 
 if TYPE_CHECKING:
     import pytest
@@ -152,6 +152,7 @@ async def test_nothing_identifies_the_robot_or_network(
     client._message_callback(
         f"{topic}/accepted", unreadable, dup=False, qos=0, retain=False
     )
+    cloud.robot._send(DYNAMIC_TOPIC, PWS_RESPONSE)
     client._on_publish_completed(_done({"packet_id": 1}))
     client._on_resubscribe_complete(_done({"topics": [(topic, None)]}))
     status = client._status
@@ -172,6 +173,7 @@ async def test_nothing_identifies_the_robot_or_network(
         "Rejected message for",
         "Callback parsing failed",
         "unreadable bytes",
+        "Dynamic payload:",
         "Published message to",
         "Published message #1",
         "Server rejected resubscribe",
@@ -180,7 +182,7 @@ async def test_nothing_identifies_the_robot_or_network(
         "Failed to update sensor.",
     ):
         assert line in log
-    for value in (MOTOR, SERIAL, network):
+    for value in (MOTOR, SERIAL, network, "M4811ABC"):
         assert value.lower() not in log.lower()
 
 
@@ -209,6 +211,24 @@ def test_redact_identifiers() -> None:
     assert redact("a/ABC12345/b", ("abc12", "ABC12345", None)) == f"a/{REDACTED}/b"
     assert redact({"n": 12345}, (12345,)) == f"{{'n': {REDACTED}}}"
     assert redact("text", (None, "")) == "text"
+
+
+def test_redact_network_name() -> None:
+    """
+    The Wi-Fi name is hidden under any key, and in lists.
+
+    A network can be called "all", which is also a clean mode, so other text that
+    contains it stays readable.
+    """
+    data = {"new": "all", "list": ["all", 1], "mode": "overall", "all": None}
+
+    assert redact_data(data, (), "all") == {
+        "new": REDACTED,
+        "list": [REDACTED, 1],
+        "mode": "overall",
+        "all": None,
+    }
+    assert redact_data(data, (), None) == data
 
 
 async def test_unreadable_message_is_skipped(
