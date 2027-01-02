@@ -4,6 +4,7 @@ import logging
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
+import pytest
 from aiohttp import ClientResponseError
 from homeassistant.components.diagnostics import REDACTED
 from pytest_homeassistant.common import MockConfigEntry
@@ -22,11 +23,11 @@ from custom_components.mydolphin_plus.common.redaction import redact, redact_dat
 from custom_components.mydolphin_plus.managers.aws_client import AWSClient
 from custom_components.mydolphin_plus.managers.config_manager import ConfigManager
 from custom_components.mydolphin_plus.managers.rest_api import RestAPI
+from custom_components.mydolphin_plus.models.exceptions import CommandNotSentError
 
 from .cloud import DYNAMIC_TOPIC, MOTOR, PWS_RESPONSE, SERIAL, SHADOW_TOPIC, _done
 
 if TYPE_CHECKING:
-    import pytest
     from homeassistant.core import HomeAssistant
 
     from .cloud import Cloud
@@ -157,10 +158,11 @@ async def test_nothing_identifies_the_robot_or_network(
     client._on_resubscribe_complete(_done({"topics": [(topic, None)]}))
     status = client._status
     client._status = ConnectivityStatus.FAILED
-    client._publish(topic, {DYNAMIC_CONTENT_SERIAL_NUMBER: SERIAL})
-    client._status = status
-    with patch.object(cloud.robot, "publish", side_effect=OSError):
+    with pytest.raises(CommandNotSentError, match="not connected") as not_connected:
         client._publish(topic, {DYNAMIC_CONTENT_SERIAL_NUMBER: SERIAL})
+    client._status = status
+    with patch.object(cloud.robot, "publish", side_effect=OSError(f"{MOTOR} gone")):
+        await client.update()
     entity = hass.data["entity_components"]["sensor"].get_entity(
         "sensor.willy_power_supply_willy_network_name"
     )
@@ -177,13 +179,13 @@ async def test_nothing_identifies_the_robot_or_network(
         "Published message to",
         "Published message #1",
         "Server rejected resubscribe",
-        "Broker is not connected",
-        "Error while trying to publish",
+        "Could not send message",
         "Failed to update sensor.",
     ):
         assert line in log
     for value in (MOTOR, SERIAL, network, "M4811ABC"):
         assert value.lower() not in log.lower()
+        assert value.lower() not in str(not_connected.value).lower()
 
 
 async def test_alerts_hide_identifiers(

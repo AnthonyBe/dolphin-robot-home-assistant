@@ -50,6 +50,7 @@ from ..common.consts import (
     CLOCK_HOURS_ICON,
     CLOCK_HOURS_NONE,
     CLOCK_HOURS_TEXT,
+    CLOUD_LOST_AFTER,
     CONFIGURATION_URL,
     DATA_CYCLE_INFO_CLEANING_MODE,
     DATA_CYCLE_INFO_CLEANING_MODE_DURATION,
@@ -175,6 +176,9 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     _last_update_api: float
     _last_update_ws: float
 
+    # When Home Assistant lost, or started waiting for, its connection to the cloud
+    _cloud_lost_since: float | None = None
+
     def __init__(self, hass: HomeAssistant, config_manager: ConfigManager) -> None:
         """Initialize my coordinator."""
         super().__init__(
@@ -269,6 +273,26 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return is_connected.get(DATA_IS_CONNECTED) is not False
 
     @property
+    def is_cloud_connected(self) -> bool:
+        """Return whether Home Assistant is connected, so can send a command."""
+        return self._aws_client.status == ConnectivityStatus.CONNECTED
+
+    @property
+    def is_state_current(self) -> bool:
+        """
+        Return whether the robot's state is still worth showing.
+
+        Nothing arrives while Home Assistant isn't connected. The connection drops
+        for a moment now and then, and the robot rarely changes in that time, so
+        the last state stays for a few minutes.
+        """
+        return (
+            self._cloud_lost_since is None
+            or time.monotonic() - self._cloud_lost_since
+            < CLOUD_LOST_AFTER.total_seconds()
+        )
+
+    @property
     def config_manager(self) -> ConfigManager:
         config_manager = self._config_manager
 
@@ -295,6 +319,12 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._create_power_supply_device()
 
         entry = self.config_manager.entry
+
+        # Home Assistant only polls while something listens, and the entities don't
+        # exist until the first login succeeds. Without polls, nothing would retry
+        # a login that keeps failing
+        entry.async_on_unload(self.async_add_listener(lambda: None))
+
         self.has_platforms = True
         await self.hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -303,6 +333,12 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self.async_request_refresh()
 
         await self._api.initialize()
+
+        # Nothing reports a connection that never began, so count from here for the
+        # watchdog. Not before the login: it can be slow, and a retry beside it
+        # would open a second connection
+        if self._aws_client.status is None:
+            self._aws_down_since = time.monotonic()
 
     def _load_signal_handlers(self) -> None:
         @callback
@@ -571,6 +607,12 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         else:
             self._aws_down_since = None
+
+        if status == ConnectivityStatus.CONNECTED:
+            self._cloud_lost_since = None
+
+        elif self._cloud_lost_since is None:
+            self._cloud_lost_since = time.monotonic()
 
         if status == ConnectivityStatus.CONNECTED:
             self._reconnection_attempts = 0  # Reset backoff counter on success

@@ -38,3 +38,7 @@ class CognitoRequestError(LoginError):
             or self.status >= 500
             or self.error_type in _COGNITO_RETRYABLE_ERRORS
         )
+
+
+class CommandNotSentError(Exception):
+    """A message couldn't be sent to the robot, which is never retried."""

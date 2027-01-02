@@ -1,7 +1,11 @@
 # Changelog
 
-## 1.4.2b2
+## 1.4.2b3
 
+- The robot no longer stays missing when Maytronics or your internet is down for more than a minute while Home Assistant starts. The integration tried twice, then not again until you reloaded it. Now it keeps trying
+- A command that can't be sent shows an error, for example because Home Assistant has just lost its connection to the Maytronics cloud. Before, Start could look like it worked while nothing was sent. An automation stops at the error unless the step has `continue_on_error: true`
+- The entities become unavailable once Home Assistant has been disconnected from the Maytronics cloud for 5 minutes, except AWS Broker, which shows that connection. They used to keep their last state. Shorter drops are normal and don't change them. Home Assistant skips commands to an unavailable robot without an error, so an automation carries on. The README shows how to check for that
+- If an automation acts when the robot becomes Docked, it can also run when the robot comes back from unavailable. Add `not_from: unavailable` to its trigger to prevent that
 - The diagnostics download and debug logs no longer show your Wi-Fi network name in a list of details that the power supply sends. v1.4.1 hid the name everywhere else, but missed this list. The whole list is hidden now, as it also has a hardware code. If you posted diagnostics or a debug log from an older version, you may want to edit it
 - All of the code is now checked for mistakes in how it handles the robot's data, such as using a value that isn't there. That touched almost every part of the integration, so please report anything that no longer works. Nothing should look or behave differently, apart from the other changes listed here
 - A few errors in the log say what went wrong, such as `The web session is closed`, instead of `'NoneType' object has no attribute 'get'`

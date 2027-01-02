@@ -70,6 +70,8 @@ class MyDolphinPlusEntityDescription(EntityDescription):
     power_supply: bool = False
     # Stays available while the power supply is offline
     available_offline: bool = False
+    # Stays available while Home Assistant isn't connected to the cloud either
+    available_disconnected: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -274,6 +276,7 @@ ENTITY_DESCRIPTIONS: list[MyDolphinPlusEntityDescription] = [
         translation_key=slugify(DATA_KEY_AWS_BROKER),
         power_supply=True,
         available_offline=True,
+        available_disconnected=True,
     ),
     MyDolphinPlusBinarySensorEntityDescription(
         key=slugify(DATA_KEY_POWER_SUPPLY_CONNECTION),

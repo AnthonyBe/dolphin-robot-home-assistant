@@ -294,6 +294,9 @@
     "cycle_time_needs_cleaning": {
       "message": "Le robot n'accepte une nouvelle durée de cycle que pendant le nettoyage."
     },
+    "cloud_disconnected": {
+      "message": "Home Assistant n'est pas connecté au cloud Maytronics, la commande n'a donc pas été envoyée. En général, il se reconnecte tout seul. Réessayez dans quelques minutes."
+    },
     "robot_offline": {
       "message": "Le robot est hors ligne. Vérifiez que le bloc d'alimentation est allumé et connecté au Wi-Fi."
     },
