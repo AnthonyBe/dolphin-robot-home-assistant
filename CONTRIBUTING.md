@@ -28,7 +28,7 @@ Run `scripts/lint`, then `uv run python scripts/check.py`, before opening a pull
 
 ## The standard for each change
 
-The goal is Platinum on Home Assistant's [integration quality scale](https://contributors.home-assistant.io/core/quality-scale/). `custom_components/mydolphin_plus/quality_scale.yaml` shows where each rule stands. Update it when a change meets a rule, or stops meeting one.
+The goal is to meet every rule up to Platinum on Home Assistant's [integration quality scale](https://contributors.home-assistant.io/core/quality-scale/), apart from the two that `awsiotsdk` rules out (see the README). `custom_components/mydolphin_plus/quality_scale.yaml` shows where each rule stands. Update it when a change meets a rule, or stops meeting one.
 
 1. **Branch** from `main`: `fix/...`, `feat/...`, `docs/...`, `ci/...`.
 2. **Change one thing.** Unrelated fixes get their own pull request.

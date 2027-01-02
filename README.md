@@ -397,13 +397,13 @@ Maytronics retired the old email and password login. After you update, Home Assi
 
 ## Quality
 
-This integration aims for **Platinum**, the highest tier of Home Assistant's [integration quality scale](https://contributors.home-assistant.io/core/quality-scale/). It isn't there yet. Custom integrations aren't given an official tier, so this is our own assessment.
+This integration aims for **Platinum**, the highest tier of Home Assistant's [integration quality scale](https://contributors.home-assistant.io/core/quality-scale/). It isn't there yet, and [two rules can't be met](#what-cant-be-met-and-why) for now. Custom integrations aren't given an official tier, so this is our own assessment.
 
 [`quality_scale.yaml`](https://github.com/AnthonyBe/dolphin-robot-home-assistant/blob/main/custom_components/mydolphin_plus/quality_scale.yaml) lists every rule as done, still to do, or not applicable, with the reason for any that aren't done.
 
 ### What can't be met, and why
 
-Two rules can't be met as long as the integration uses `awsiotsdk`, Amazon's own library for the service that Maytronics uses to talk to the robot. So Platinum is out of reach until that library changes or is replaced.
+Two rules can't be met as long as the integration uses `awsiotsdk`, Amazon's own library for the service that Maytronics uses to talk to the robot. One of them is a Bronze rule, and each tier also needs every rule of the tiers below it. So by the official rules the integration can't reach any tier, not even Bronze, until that library changes or is replaced. We still aim to meet every other rule, up to Platinum.
 
 | Rule | Why not |
 | --- | --- |
