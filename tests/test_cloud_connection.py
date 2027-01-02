@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import Future
 from datetime import timedelta
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, patch
@@ -141,17 +142,18 @@ async def test_command_to_an_unavailable_robot(cloud: Cloud) -> None:
     assert all(robot.commands == [] for robot in cloud.connections)
 
 
-async def test_slow_first_login(cloud: Cloud, waits: AsyncMock) -> None:
+@pytest.mark.parametrize("step", ["_login", "_load_robot_details"])
+async def test_slow_first_login(cloud: Cloud, waits: AsyncMock, step: str) -> None:
     """No retry starts beside it, as that would open a second connection."""
     asked, answer = asyncio.Event(), asyncio.Event()
-    login = RestAPI._login
+    original = getattr(RestAPI, step)
 
-    async def slow_login(api: RestAPI) -> None:
+    async def slow(api: RestAPI) -> None:
         asked.set()
         await answer.wait()
-        await login(api)
+        await original(api)
 
-    with patch.object(RestAPI, "_login", slow_login):
+    with patch.object(RestAPI, step, slow):
         set_up = cloud.hass.async_create_background_task(
             cloud.hass.config_entries.async_setup(cloud.entry.entry_id), "set up"
         )
@@ -166,12 +168,28 @@ async def test_slow_first_login(cloud: Cloud, waits: AsyncMock) -> None:
     assert state(cloud, VACUUM) == "docked"
 
 
-async def test_command_that_fails_to_send(cloud: Cloud) -> None:
+def refused() -> tuple[Future, int]:
+    """Return what the library does for a message that it refuses."""
+    future: Future = Future()
+    future.set_exception(RuntimeError("closed"))
+    return future, 0
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param({"side_effect": RuntimeError("closed")}, id="raises"),
+        pytest.param({"return_value": refused()}, id="refuses"),
+    ],
+)
+async def test_command_that_fails_to_send(
+    cloud: Cloud, answer: dict[str, object]
+) -> None:
     """The library refusing a command shows the same error."""
     await cloud.set_up()
 
     with (
-        patch.object(cloud.robot, "publish", side_effect=RuntimeError("closed")),
+        patch.object(cloud.robot, "publish", **answer),
         pytest.raises(HomeAssistantError) as err,
     ):
         await command(cloud, "vacuum", "start", VACUUM)
@@ -186,7 +204,7 @@ async def test_led_that_fails_to_change(cloud: Cloud) -> None:
     data = cloud.robot.client.data
 
     with (
-        patch.object(cloud.robot, "publish", side_effect=RuntimeError("closed")),
+        patch.object(cloud.robot, "publish", return_value=refused()),
         pytest.raises(HomeAssistantError),
     ):
         await command(cloud, "light", "turn_on", LED)

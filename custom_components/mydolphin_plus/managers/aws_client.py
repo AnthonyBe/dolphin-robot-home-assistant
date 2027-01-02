@@ -656,6 +656,9 @@ class AWSClient:
             publish_future, packet_id = self._awsiot_client.publish(
                 topic, payload, mqtt.QoS.AT_MOST_ONCE
             )
+            # The library reports a message it refuses here, and doesn't raise
+            if publish_future.done():
+                publish_future.result()
         except Exception as ex:
             raise CommandNotSentError(
                 f"Could not send {message}: {self._redact(ex)}"

@@ -334,10 +334,10 @@ class MyDolphinPlusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         await self._api.initialize()
 
-        # Nothing reports a connection that never began, so count from here for the
-        # watchdog. Not before the login: it can be slow, and a retry beside it
-        # would open a second connection
-        if self._aws_client.status is None:
+        # Nothing connects to AWS after a login that failed, so count from here for
+        # the watchdog. Not before or after a login that works: loading the robot
+        # can be slow too, and a retry beside it would open a second connection
+        if self._api.status != ConnectivityStatus.CONNECTED:
             self._aws_down_since = time.monotonic()
 
     def _load_signal_handlers(self) -> None:

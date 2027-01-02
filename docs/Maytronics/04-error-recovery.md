@@ -317,7 +317,7 @@ Some ways the AWS connection ends start no retry:
 
 Without a retry, commands fail until the integration reloads.
 
-So the coordinator records when the AWS client last went to a disconnected status (`_aws_down_since`), and clears it when it reaches `CONNECTING` or `CONNECTED`. It also starts after the first login, for a connection that never comes up. On each poll (every 30 seconds), `_reconnect_if_stuck()` starts `_handle_connection_failure()` as a background task when:
+So the coordinator records when the AWS client last went to a disconnected status (`_aws_down_since`), and clears it when it reaches `CONNECTING` or `CONNECTED`. It also starts after a first login that fails. On each poll (every 30 seconds), `_reconnect_if_stuck()` starts `_handle_connection_failure()` as a background task when:
 
 - the client has been down for longer than `AWS_RECONNECT_GRACE` (2 minutes)
 - no retry is under way (`_reconnect_pending`)
