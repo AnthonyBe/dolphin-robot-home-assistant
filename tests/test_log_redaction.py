@@ -231,6 +231,30 @@ def test_redact_network_name() -> None:
     assert redact_data(data, (), None) == data
 
 
+def test_redact_unlabelled_lists() -> None:
+    """A dynamic message's plain list is hidden, even without a type."""
+    assert redact_data({"content": ["Network"]}, ()) == {"content": REDACTED}
+    assert redact_data({"content": {"rcMode": "exit"}}, ()) == {
+        "content": {"rcMode": "exit"}
+    }
+
+
+async def test_unexpected_wifi_data_can_be_logged(
+    cloud: Cloud, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Wi-Fi data in an unknown form doesn't stop messages being logged."""
+    caplog.set_level(logging.DEBUG)
+    await cloud.set_up()
+    client = cloud.robot.client
+
+    for wifi in ("text", None, {"netName": 5}):
+        client.data["wifi"] = wifi
+        assert client.network_name is None
+        cloud.robot._send(DYNAMIC_TOPIC, {"type": "other", "content": {"a": 1}})
+
+    assert _integration_log(caplog).count("Dynamic payload:") >= 3
+
+
 async def test_unreadable_message_is_skipped(
     cloud: Cloud, caplog: pytest.LogCaptureFixture
 ) -> None:

@@ -194,10 +194,13 @@ class AWSClient:
     @property
     def network_name(self) -> str | None:
         """The Wi-Fi network the power supply is on, once it has reported it."""
-        wifi = self.data.get(DATA_SECTION_WIFI) or {}
-        network_name: str | None = wifi.get(DATA_WIFI_NETWORK_NAME)
+        wifi = self.data.get(DATA_SECTION_WIFI)
+        network_name = (
+            wifi.get(DATA_WIFI_NETWORK_NAME) if isinstance(wifi, dict) else None
+        )
 
-        return network_name
+        # Logging an unexpected message needs this, so it must not fail on one
+        return network_name if isinstance(network_name, str) else None
 
     def _redact(self, value: Any) -> str:
         """Return a value as text for the log, without what identifies the user."""

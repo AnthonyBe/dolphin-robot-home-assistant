@@ -9,7 +9,6 @@ from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from .consts import (
     DATA_SECTION_DYNAMIC,
     DYNAMIC_CONTENT,
-    DYNAMIC_TYPE,
     TO_REDACT,
 )
 
@@ -21,8 +20,8 @@ def redact_data(
     Return data that is safe to share, with its structure kept.
 
     Users attach diagnostics and logs to public issues. Some values have no key
-    that says what they are, so identifiers are hidden wherever they are. The
-    network name only is where it's the whole value, as it can be a common word.
+    that says what they are, so identifiers are hidden in any text. The network
+    name only is where it's the whole value, as it can be a common word.
     """
     return _redact_values(
         async_redact_data(value, TO_REDACT), _pattern(identifiers), network_name
@@ -80,7 +79,7 @@ def _hide_unlabelled_lists(value: Mapping[Any, Any]) -> dict[Any, Any]:
     """
     result = dict(value)
 
-    if DYNAMIC_TYPE in result and isinstance(result.get(DYNAMIC_CONTENT), list):
+    if isinstance(result.get(DYNAMIC_CONTENT), list):
         result[DYNAMIC_CONTENT] = REDACTED
 
     messages = result.get(DATA_SECTION_DYNAMIC)
