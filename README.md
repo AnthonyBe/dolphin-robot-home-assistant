@@ -401,6 +401,19 @@ This integration aims for **Platinum**, the highest tier of Home Assistant's [in
 
 [`quality_scale.yaml`](https://github.com/AnthonyBe/dolphin-robot-home-assistant/blob/main/custom_components/mydolphin_plus/quality_scale.yaml) lists every rule as done, still to do, or not applicable, with the reason for any that aren't done.
 
+### What can't be met, and why
+
+Two rules can't be met as long as the integration uses `awsiotsdk`, Amazon's own library for the service that Maytronics uses to talk to the robot. So Platinum is out of reach until that library changes or is replaced.
+
+| Rule | Why not |
+| --- | --- |
+| `async-dependency` (Platinum) | The library runs its own threads instead of using Home Assistant's event loop. It supports asyncio for web requests, but not for the messages that control the robot |
+| `dependency-transparency` (Bronze) | A library has to be published from a public build system. Amazon builds and publishes this one on its own. The source code is public, and it has an open-source licence |
+
+Replacing it would mean rewriting the part that controls the robot, with a risk of new faults and little that you would notice. There is no plan for that now.
+
+The rules about entity names and unique IDs (`has-entity-name`, `entity-unique-id` and `entity-translations`) can be met, but aren't yet. The IDs are built from the robot's name and the language, so changing them needs a migration that keeps your entity IDs, history and automations.
+
 ## Contributors
 
 Thanks to everyone who has worked on this integration, upstream and here:

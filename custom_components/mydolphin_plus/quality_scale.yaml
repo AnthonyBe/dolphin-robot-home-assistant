@@ -19,7 +19,7 @@ rules:
     comment: The fields have no data_description.
   dependency-transparency:
     status: todo
-    comment: Check how awsiotsdk is built and published.
+    comment: Can't be met with awsiotsdk. Amazon publishes it from its own private build system.
   docs-actions:
     status: exempt
     comment: No actions of its own.
@@ -82,7 +82,7 @@ rules:
     comment: Cloud only. No local address is used.
   discovery:
     status: todo
-    comment: Check whether the power supply can be discovered on the local network.
+    comment: The power supply could be found by its network address, which is registered to Maytronics.
   docs-data-update:
     status: todo
     comment: How often data is fetched is not described.
@@ -126,7 +126,7 @@ rules:
   # Platinum
   async-dependency:
     status: todo
-    comment: awsiotsdk runs its own threads.
+    comment: Can't be met with awsiotsdk, which runs its own threads. Its asyncio support is only for HTTP.
   inject-websession: done
   strict-typing:
     status: todo
