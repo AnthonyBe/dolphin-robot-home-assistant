@@ -257,6 +257,8 @@ Dynamic message types handled:
 - `pwsRequest` — Joystick direction and remote control mode changes, read from `content` or the top level. The integration subscribes to the topic it sends commands on, so it also gets its own back; that is how the remote shows a direction sent from Home Assistant. Manual mode is forgotten 10 seconds after the last direction, when the robot leaves it by itself, or once `pwsState` is no longer `on` or `programming`
 - `iotResponse` — Temperature readings (M700 family)
 
+The power supply also sends `pwsResponse`, whose `content` is a plain list of its details, such as the Wi-Fi name and a hardware code. The integration doesn't use it. It is stored, but hidden in the log and the diagnostics
+
 ---
 
 ## Publish Commands (desired state)

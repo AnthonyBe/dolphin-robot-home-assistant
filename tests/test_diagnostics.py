@@ -6,7 +6,7 @@ import time
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
-from homeassistant.components.diagnostics import REDACTED, async_redact_data
+from homeassistant.components.diagnostics import REDACTED
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -15,11 +15,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.mydolphin_plus.common.connectivity_status import (
     ConnectivityStatus,
 )
-from custom_components.mydolphin_plus.common.consts import (
-    DEFAULT_NAME,
-    DOMAIN,
-    TO_REDACT,
-)
+from custom_components.mydolphin_plus.common.consts import DEFAULT_NAME, DOMAIN
 from custom_components.mydolphin_plus.diagnostics import (
     _async_device_as_dict,
     async_get_config_entry_diagnostics,
@@ -27,6 +23,8 @@ from custom_components.mydolphin_plus.diagnostics import (
 from custom_components.mydolphin_plus.managers.coordinator import (
     MyDolphinPlusCoordinator,
 )
+
+from .cloud import DYNAMIC_TOPIC, PWS_RESPONSE
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -50,7 +48,10 @@ def _make_coordinator() -> MyDolphinPlusCoordinator:
             "id-token-expires-at": 1795503600,
             "last-aws-credentials-fetch": 1795500000.0,
             "aws_credentials_expiry": 1795506600,
-        }
+        },
+        motor_unit_serial="G1234",
+        serial_number="S1234",
+        config_data=SimpleNamespace(username="someone@example.com"),
     )
     coordinator._api = SimpleNamespace(
         status=ConnectivityStatus.CONNECTED,
@@ -70,6 +71,7 @@ def _make_coordinator() -> MyDolphinPlusCoordinator:
             "wifi": {"netName": "HomeNetwork"},
             "systemState": {"robotType": "Q7"},
         },
+        network_name="HomeNetwork",
     )
     coordinator._aws_down_since = time.monotonic() - 90
     coordinator._reconnect_pending = True
@@ -80,7 +82,7 @@ def _make_coordinator() -> MyDolphinPlusCoordinator:
 
 
 def _diagnostics() -> dict:
-    return async_redact_data(_make_coordinator().get_device_debug_data(), TO_REDACT)
+    return _make_coordinator().get_shareable_debug_data()
 
 
 def test_diagnostics_hide_secrets_and_identifiers() -> None:
@@ -180,6 +182,33 @@ async def test_diagnostics_hide_the_network_name_sensor(
     data = await async_get_config_entry_diagnostics(hass, cloud.entry)
 
     assert _state(data, NETWORK_NAME) == STATE_UNAVAILABLE
+
+
+async def test_diagnostics_hide_the_power_supplys_details(
+    hass: HomeAssistant, cloud: Cloud
+) -> None:
+    """
+    The power supply's list of details is hidden, as nothing says what's in it.
+
+    It has the Wi-Fi name and a hardware code. The rest of what it sends is shown.
+    """
+    await cloud.set_up()
+    cloud.robot._send(DYNAMIC_TOPIC, PWS_RESPONSE)
+    cloud.robot._send(
+        DYNAMIC_TOPIC, {"type": "pwsRequest", "content": {"rcMode": "exit"}}
+    )
+    await hass.async_block_till_done()
+    stored = cloud.entry.runtime_data.aws_data["dynamic"]
+    assert stored["pwsResponse"] == PWS_RESPONSE["content"]
+
+    data = await async_get_config_entry_diagnostics(hass, cloud.entry)
+
+    assert data["aws_client"]["dynamic"] == {
+        "pwsResponse": REDACTED,
+        "pwsRequest": {"rcMode": "exit"},
+    }
+    for value in ("M4811ABC", "HomeNetwork"):
+        assert value not in str(data)
 
 
 def _state(data: dict, entity_id: str) -> str:

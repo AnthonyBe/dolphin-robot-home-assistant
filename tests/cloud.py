@@ -41,6 +41,12 @@ MOTOR = "MOTOR1"
 SHADOW_TOPIC = f"$aws/things/{MOTOR}/shadow"
 DYNAMIC_TOPIC = f"Maytronics/{MOTOR}/main"
 
+# The power supply's details, shortened. Nothing says what each value is
+PWS_RESPONSE = {
+    "type": "pwsResponse",
+    "content": ["M4811ABC", 700, "6.05", "iot", "HomeNetwork", "manualMobile"],
+}
+
 # What a docked AW6 reports, with the identifying values replaced
 SHADOW = {
     "isConnected": {"connected": True},
