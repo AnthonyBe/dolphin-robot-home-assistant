@@ -385,6 +385,12 @@ Short internet or DNS outages don't sign you out. The integration reconnects onc
 
 Maytronics retired the old email and password login. After you update, Home Assistant asks you to sign in again with a login code. You don't need to reinstall.
 
+## Quality
+
+This integration aims for **Platinum**, the highest tier of Home Assistant's [integration quality scale](https://contributors.home-assistant.io/core/quality-scale/). It isn't there yet. Custom integrations aren't given an official tier, so this is our own assessment.
+
+[`quality_scale.yaml`](https://github.com/AnthonyBe/dolphin-robot-home-assistant/blob/main/custom_components/mydolphin_plus/quality_scale.yaml) lists every rule as done, still to do, or not applicable, with the reason for any that aren't done.
+
 ## Contributors
 
 Thanks to everyone who has worked on this integration, upstream and here:
