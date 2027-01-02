@@ -82,7 +82,7 @@ rules:
     comment: Cloud only. No local address is used.
   discovery:
     status: todo
-    comment: The power supply could be found by its network address, which is registered to Maytronics.
+    comment: Possible by the power supply's network address, but only once the integration is installed.
   docs-data-update:
     status: todo
     comment: How often data is fetched is not described.
