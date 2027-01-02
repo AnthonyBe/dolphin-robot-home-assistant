@@ -45,13 +45,13 @@ rules:
   test-before-configure: done
   test-before-setup:
     status: todo
-    comment: Set-up does not check the connection, and may not recover if Maytronics is down.
+    comment: An unexpected error ends the set-up without a retry.
   unique-config-entry: done
 
   # Silver
   action-exceptions:
     status: todo
-    comment: A command that cannot be sent is only logged, without an error.
+    comment: An unknown remote command raises an error that Home Assistant cannot explain.
   config-entry-unloading: done
   docs-configuration-parameters:
     status: todo
@@ -59,9 +59,7 @@ rules:
   docs-installation-parameters:
     status: todo
     comment: The title field is not described.
-  entity-unavailable:
-    status: todo
-    comment: Entities keep their last state while AWS is disconnected.
+  entity-unavailable: done
   integration-owner: done
   log-when-unavailable:
     status: todo
@@ -74,7 +72,7 @@ rules:
     comment: Signing in again accepts another robot's account.
   test-coverage:
     status: todo
-    comment: 92%. The rule asks for more than 95%.
+    comment: 93%. The rule asks for more than 95%.
 
   # Gold
   devices: done
